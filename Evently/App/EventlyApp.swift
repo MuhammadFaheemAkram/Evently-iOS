@@ -14,12 +14,19 @@ import SwiftUI
 /// through a single, testable seam rather than reaching for globals.
 @main
 struct EventlyApp: App {
-    @State private var environment = AppEnvironment.live()
+    @State private var environment = AppEnvironment.bootstrapEnvironment()
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(environment)
+            // Under unit tests the host app must not spin up the real UI or seed
+            // the on-disk store — tests own their own in-memory environments, and
+            // a concurrent main-actor bootstrap would race their SwiftData work.
+            if AppEnvironment.isRunningTests {
+                Color.clear
+            } else {
+                RootView()
+                    .environment(environment)
+            }
         }
     }
 }

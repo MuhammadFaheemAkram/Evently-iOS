@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 /// Root shell of the app.
 ///
@@ -25,6 +26,8 @@ struct RootView: View {
                     .tag(tab)
             }
         }
+        .modelContainer(environment.modelContainer)
+        .task { await environment.bootstrap() }
     }
 }
 

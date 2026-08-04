@@ -5,33 +5,116 @@
 //  Created by BitFuse on 05/08/2026.
 //
 
-import SwiftUI
+import Foundation
+import SwiftData
 
 /// The single composition root for the app.
 ///
-/// Every dependency (navigation, clock, and — in later phases — services,
-/// repositories, and stores) is constructed here and handed down through the
-/// SwiftUI environment. This is the one place that knows how to assemble the
-/// app, which keeps features free of `import`-level coupling and makes them
-/// trivial to test with fakes.
+/// Constructs the model container, persistence stores, fake services, and the
+/// repositories that feature layers depend on — all behind protocols, so tests
+/// can swap in fakes and features never import concrete data types. Injected
+/// into SwiftUI via `@Environment`.
 @MainActor
 @Observable
 final class AppEnvironment {
+    // Infrastructure
     let router: Router
     let clock: any Clock
+    let modelContainer: ModelContainer
 
-    init(router: Router = Router(), clock: any Clock = SystemClock()) {
+    // Repositories (protocol-typed so callers stay decoupled from Data/)
+    let eventRepository: any EventRepository
+    let savedEventRepository: any SavedEventRepository
+    let searchRepository: any SearchRepository
+    let rsvpRepository: any RsvpRepository
+    let ticketRepository: any TicketRepository
+    let scheduleRepository: any ScheduleRepository
+    let organizerRepository: any OrganizerRepository
+    let profileRepository: any ProfileRepository
+
+    private let seeder: DemoDataSeeder
+    private var didBootstrap = false
+
+    init(
+        modelContainer: ModelContainer,
+        router: Router = Router(),
+        clock: any Clock = SystemClock(),
+        eventService: any EventService = FakeEventService(),
+        organizerService: any OrganizerService = FakeOrganizerService(),
+        scheduleService: any ScheduleService = FakeScheduleService()
+    ) {
         self.router = router
         self.clock = clock
+        self.modelContainer = modelContainer
+
+        // All stores share the container's main context (main-actor bound).
+        let context = modelContainer.mainContext
+        let eventStore = EventStore(context: context)
+        let ticketStore = TicketStore(context: context)
+        let scheduleStore = ScheduleStore(context: context)
+        let recentSearchStore = RecentSearchStore(context: context)
+        let profileStore = ProfileStore(context: context)
+
+        self.eventRepository = EventRepositoryLive(service: eventService, store: eventStore)
+        self.savedEventRepository = SavedEventRepositoryLive(store: eventStore)
+        self.searchRepository = SearchRepositoryLive(
+            service: eventService,
+            store: eventStore,
+            recentSearchStore: recentSearchStore,
+            clock: clock
+        )
+        self.rsvpRepository = RsvpRepositoryLive(
+            service: eventService,
+            eventStore: eventStore,
+            ticketStore: ticketStore
+        )
+        self.ticketRepository = TicketRepositoryLive(store: ticketStore)
+        self.scheduleRepository = ScheduleRepositoryLive(service: scheduleService, store: scheduleStore)
+        self.organizerRepository = OrganizerRepositoryLive(service: organizerService, store: eventStore)
+        self.profileRepository = ProfileRepositoryLive(store: profileStore)
+
+        self.seeder = DemoDataSeeder(
+            eventStore: eventStore,
+            scheduleStore: scheduleStore,
+            profileStore: profileStore
+        )
     }
 
-    /// Production assembly used by the running app.
+    /// True when the process is hosting a unit-test run.
+    static var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+
+    /// The environment the host app should launch with: the live on-disk store
+    /// normally, or a throwaway in-memory one while unit tests are hosting.
+    static func bootstrapEnvironment() -> AppEnvironment {
+        isRunningTests
+            ? AppEnvironment(modelContainer: ModelContainerFactory.makeInMemory())
+            : .live()
+    }
+
+    /// Production assembly: on-disk store.
     static func live() -> AppEnvironment {
-        AppEnvironment()
+        AppEnvironment(modelContainer: ModelContainerFactory.makePersistent())
     }
 
-    /// Lightweight assembly for SwiftUI previews and tests.
+    /// Preview/test assembly: in-memory store, pre-seeded with demo data.
     static func preview() -> AppEnvironment {
-        AppEnvironment()
+        let environment = AppEnvironment(modelContainer: ModelContainerFactory.makeInMemory())
+        try? environment.seeder.seedIfNeeded()
+        return environment
+    }
+
+    /// One-time app startup work: seed demo data if the store is empty. Safe to
+    /// call more than once.
+    func bootstrap() async {
+        guard !didBootstrap else { return }
+        didBootstrap = true
+        do {
+            try seeder.seedIfNeeded()
+        } catch {
+            // Non-fatal: features surface their own error states; the app still runs.
+            print("Evently: demo data seeding failed — \(error)")
+        }
     }
 }
