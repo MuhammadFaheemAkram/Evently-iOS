@@ -1,0 +1,108 @@
+//
+//  EventDetailViewModel.swift
+//  Evently
+//
+//  Created by BitFuse on 05/08/2026.
+//
+
+import Foundation
+
+/// Explicit UI state for the Event Detail screen.
+struct EventDetailState: Equatable {
+    var isLoading = false
+    var event: Event?
+    var organizer: Organizer?
+    var schedulePreview: [ScheduleSession] = []
+    var isReminderOn = false
+    var errorMessage: String?
+}
+
+/// Drives the Event Detail screen.
+///
+/// Shows cached detail immediately, then refreshes the event, its organizer, and
+/// a short agenda preview from the (fake) API. Save is applied to the store and
+/// re-read so the toggle reflects the source of truth.
+@MainActor
+@Observable
+final class EventDetailViewModel {
+    let eventId: String
+    private(set) var state = EventDetailState()
+
+    private let getEventDetail: GetEventDetailUseCase
+    private let refreshEventDetail: RefreshEventDetailUseCase
+    private let getOrganizer: GetOrganizerUseCase
+    private let observeSchedule: ObserveEventScheduleUseCase
+    private let refreshSchedule: RefreshEventScheduleUseCase
+    private let saveEvent: SaveEventUseCase
+    private let unsaveEvent: UnsaveEventUseCase
+
+    /// Number of sessions shown in the agenda preview on detail.
+    private let previewSessionCount = 3
+
+    init(
+        eventId: String,
+        eventRepository: any EventRepository,
+        savedEventRepository: any SavedEventRepository,
+        organizerRepository: any OrganizerRepository,
+        scheduleRepository: any ScheduleRepository
+    ) {
+        self.eventId = eventId
+        self.getEventDetail = GetEventDetailUseCase(repository: eventRepository)
+        self.refreshEventDetail = RefreshEventDetailUseCase(repository: eventRepository)
+        self.getOrganizer = GetOrganizerUseCase(repository: organizerRepository)
+        self.observeSchedule = ObserveEventScheduleUseCase(repository: scheduleRepository)
+        self.refreshSchedule = RefreshEventScheduleUseCase(repository: scheduleRepository)
+        self.saveEvent = SaveEventUseCase(repository: savedEventRepository)
+        self.unsaveEvent = UnsaveEventUseCase(repository: savedEventRepository)
+    }
+
+    func onAppear() async {
+        state.event = try? getEventDetail(id: eventId)
+        if state.event == nil { state.isLoading = true }
+        await refresh()
+        state.isLoading = false
+    }
+
+    func refresh() async {
+        state.errorMessage = nil
+        do {
+            try await refreshEventDetail(id: eventId)
+            state.event = try getEventDetail(id: eventId)
+
+            if let organizerId = state.event?.organizer.id {
+                state.organizer = try? await getOrganizer(id: organizerId)
+            }
+
+            try? await refreshSchedule(eventId: eventId)
+            let sessions = (try? observeSchedule(eventId: eventId)) ?? []
+            state.schedulePreview = Array(sessions.prefix(previewSessionCount))
+        } catch {
+            // If we have cached detail we stay usable; only surface the error
+            // when there's nothing to show.
+            if state.event == nil {
+                state.errorMessage = (error as? AppError)?.errorDescription
+                    ?? "We couldn't load this event."
+            }
+        }
+    }
+
+    func toggleSave() {
+        guard let event = state.event else { return }
+        do {
+            if event.isSaved {
+                try unsaveEvent(eventId: event.id)
+            } else {
+                try saveEvent(eventId: event.id)
+            }
+            state.event = try getEventDetail(id: eventId)
+        } catch {
+            state.errorMessage = (error as? AppError)?.errorDescription ?? "Couldn't update saved events."
+        }
+    }
+
+    /// Reminder scheduling is wired to `NotificationScheduler` in Phase 7; for
+    /// now the toggle reflects the user's intent in local state.
+    func toggleReminder() {
+        state.isReminderOn.toggle()
+    }
+}

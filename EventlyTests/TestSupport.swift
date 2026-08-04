@@ -32,12 +32,31 @@ enum TestSupport {
     }
 
     /// A fully-wired environment on an in-memory store with instant fakes.
-    /// Not seeded — call `bootstrapSeed(_:)` or a repository refresh explicitly.
+    /// Not seeded — refresh a repository explicitly in the test.
+    ///
+    /// The container is retained here so callers that keep only the view model
+    /// (not the environment) don't have it deallocate out from under them.
     static func makeEnvironment() -> AppEnvironment {
-        AppEnvironment(
-            modelContainer: ModelContainerFactory.makeInMemory(),
+        let container = ModelContainerFactory.makeInMemory()
+        retainedContainers.append(container)
+        return AppEnvironment(
+            modelContainer: container,
             clock: FixedClock(now: referenceDate),
             eventService: FakeEventService(artificialDelay: .zero),
+            organizerService: FakeOrganizerService(artificialDelay: .zero),
+            scheduleService: FakeScheduleService(artificialDelay: .zero)
+        )
+    }
+
+    /// Environment with a custom event service (e.g. a failing one), container
+    /// retained for the process lifetime.
+    static func makeEnvironment(eventService: any EventService) -> AppEnvironment {
+        let container = ModelContainerFactory.makeInMemory()
+        retainedContainers.append(container)
+        return AppEnvironment(
+            modelContainer: container,
+            clock: FixedClock(now: referenceDate),
+            eventService: eventService,
             organizerService: FakeOrganizerService(artificialDelay: .zero),
             scheduleService: FakeScheduleService(artificialDelay: .zero)
         )
