@@ -37,18 +37,23 @@ final class RSVPViewModel {
     private let refreshEventDetail: RefreshEventDetailUseCase
     private let rsvpEvent: RsvpEventUseCase
     private let profileRepository: any ProfileRepository
+    private let sendConfirmation: SendRsvpConfirmationUseCase
+    private let scheduleReminder: ScheduleEventReminderUseCase
 
     init(
         eventId: String,
         eventRepository: any EventRepository,
         rsvpRepository: any RsvpRepository,
-        profileRepository: any ProfileRepository
+        profileRepository: any ProfileRepository,
+        reminderRepository: any ReminderRepository
     ) {
         self.eventId = eventId
         self.getEventDetail = GetEventDetailUseCase(repository: eventRepository)
         self.refreshEventDetail = RefreshEventDetailUseCase(repository: eventRepository)
         self.rsvpEvent = RsvpEventUseCase(repository: rsvpRepository)
         self.profileRepository = profileRepository
+        self.sendConfirmation = SendRsvpConfirmationUseCase(repository: reminderRepository)
+        self.scheduleReminder = ScheduleEventReminderUseCase(repository: reminderRepository)
     }
 
     func onAppear() async {
@@ -90,6 +95,10 @@ final class RSVPViewModel {
                 ticketType: ticketType,
                 note: note.isEmpty ? nil : note
             )
+            // Fire the confirmation and schedule a reminder (both no-op when
+            // notifications are disabled).
+            await sendConfirmation(event: event, ticket: ticket)
+            await scheduleReminder(for: event)
             state.bookedTicket = ticket
         } catch {
             state.errorMessage = (error as? AppError)?.errorDescription

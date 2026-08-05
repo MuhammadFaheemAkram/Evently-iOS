@@ -35,6 +35,10 @@ final class EventDetailViewModel {
     private let refreshSchedule: RefreshEventScheduleUseCase
     private let saveEvent: SaveEventUseCase
     private let unsaveEvent: UnsaveEventUseCase
+    private let requestAuthorization: RequestNotificationAuthorizationUseCase
+    private let scheduleReminder: ScheduleEventReminderUseCase
+    private let cancelReminder: CancelEventReminderUseCase
+    private let isReminderScheduled: IsReminderScheduledUseCase
 
     /// Number of sessions shown in the agenda preview on detail.
     private let previewSessionCount = 3
@@ -44,7 +48,8 @@ final class EventDetailViewModel {
         eventRepository: any EventRepository,
         savedEventRepository: any SavedEventRepository,
         organizerRepository: any OrganizerRepository,
-        scheduleRepository: any ScheduleRepository
+        scheduleRepository: any ScheduleRepository,
+        reminderRepository: any ReminderRepository
     ) {
         self.eventId = eventId
         self.getEventDetail = GetEventDetailUseCase(repository: eventRepository)
@@ -54,11 +59,16 @@ final class EventDetailViewModel {
         self.refreshSchedule = RefreshEventScheduleUseCase(repository: scheduleRepository)
         self.saveEvent = SaveEventUseCase(repository: savedEventRepository)
         self.unsaveEvent = UnsaveEventUseCase(repository: savedEventRepository)
+        self.requestAuthorization = RequestNotificationAuthorizationUseCase(repository: reminderRepository)
+        self.scheduleReminder = ScheduleEventReminderUseCase(repository: reminderRepository)
+        self.cancelReminder = CancelEventReminderUseCase(repository: reminderRepository)
+        self.isReminderScheduled = IsReminderScheduledUseCase(repository: reminderRepository)
     }
 
     func onAppear() async {
         state.event = try? getEventDetail(id: eventId)
         if state.event == nil { state.isLoading = true }
+        state.isReminderOn = await isReminderScheduled(eventId: eventId)
         await refresh()
         state.isLoading = false
     }
@@ -100,9 +110,19 @@ final class EventDetailViewModel {
         }
     }
 
-    /// Reminder scheduling is wired to `NotificationScheduler` in Phase 7; for
-    /// now the toggle reflects the user's intent in local state.
-    func toggleReminder() {
-        state.isReminderOn.toggle()
+    /// Schedule or cancel a local reminder for this event. Requests notification
+    /// authorization the first time the user opts in.
+    func setReminder(_ isOn: Bool) async {
+        guard let event = state.event else { return }
+        state.isReminderOn = isOn
+        if isOn {
+            _ = await requestAuthorization()
+            await scheduleReminder(for: event)
+            // Reflect what actually got scheduled (e.g. past events won't).
+            state.isReminderOn = await isReminderScheduled(eventId: eventId)
+        } else {
+            await cancelReminder(eventId: eventId)
+            state.isReminderOn = false
+        }
     }
 }

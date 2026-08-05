@@ -50,6 +50,8 @@ enum TestSupport {
             modelContainer: container,
             clock: FixedClock(now: referenceDate),
             settings: makeSettingsStore(),
+            notificationScheduler: FakeNotificationScheduler(),
+            backgroundCoordinator: FakeBackgroundTaskCoordinator(),
             eventService: FakeEventService(artificialDelay: .zero),
             organizerService: FakeOrganizerService(artificialDelay: .zero),
             scheduleService: FakeScheduleService(artificialDelay: .zero)
@@ -65,10 +67,17 @@ enum TestSupport {
             modelContainer: container,
             clock: FixedClock(now: referenceDate),
             settings: makeSettingsStore(),
+            notificationScheduler: FakeNotificationScheduler(),
+            backgroundCoordinator: FakeBackgroundTaskCoordinator(),
             eventService: eventService,
             organizerService: FakeOrganizerService(artificialDelay: .zero),
             scheduleService: FakeScheduleService(artificialDelay: .zero)
         )
+    }
+
+    /// The fake scheduler injected into `makeEnvironment()`, for assertions.
+    static func scheduler(of environment: AppEnvironment) -> FakeNotificationScheduler {
+        environment.notificationScheduler as! FakeNotificationScheduler
     }
 
     /// Build a sample event entity for store-level tests.

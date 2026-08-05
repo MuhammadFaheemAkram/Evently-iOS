@@ -30,7 +30,8 @@ struct RSVPView: View {
                     eventId: eventId,
                     eventRepository: environment.eventRepository,
                     rsvpRepository: environment.rsvpRepository,
-                    profileRepository: environment.profileRepository
+                    profileRepository: environment.profileRepository,
+                    reminderRepository: environment.reminderRepository
                 )
             }
             await viewModel?.onAppear()

@@ -16,7 +16,8 @@ struct SettingsViewModelTests {
     private func makeViewModel(env: AppEnvironment) -> SettingsViewModel {
         SettingsViewModel(
             settingsRepository: env.settingsRepository,
-            demoDataRepository: env.demoDataRepository
+            demoDataRepository: env.demoDataRepository,
+            reminderRepository: env.reminderRepository
         )
     }
 

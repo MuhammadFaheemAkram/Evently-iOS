@@ -20,7 +20,8 @@ struct EventDetailViewModelTests {
             eventRepository: environment.eventRepository,
             savedEventRepository: environment.savedEventRepository,
             organizerRepository: environment.organizerRepository,
-            scheduleRepository: environment.scheduleRepository
+            scheduleRepository: environment.scheduleRepository,
+            reminderRepository: environment.reminderRepository
         )
     }
 
@@ -60,13 +61,21 @@ struct EventDetailViewModelTests {
         #expect(savedInStore)
     }
 
-    @Test("Reminder toggle flips local intent")
+    @Test("Reminder toggle schedules and cancels a local reminder")
     func reminderToggle() async {
-        let vm = makeViewModel(eventId: "evt-1")
+        let env = TestSupport.makeEnvironment()
+        let vm = makeViewModel(eventId: "evt-1", env: env)
         await vm.onAppear()
+        let scheduler = TestSupport.scheduler(of: env)
 
         #expect(vm.state.isReminderOn == false)
-        vm.toggleReminder()
+
+        await vm.setReminder(true)
         #expect(vm.state.isReminderOn)
+        #expect(scheduler.scheduledReminders.contains { $0.eventId == "evt-1" })
+
+        await vm.setReminder(false)
+        #expect(vm.state.isReminderOn == false)
+        #expect(scheduler.scheduledReminders.isEmpty)
     }
 }

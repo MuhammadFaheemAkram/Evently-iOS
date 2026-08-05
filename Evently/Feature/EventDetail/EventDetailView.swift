@@ -35,7 +35,8 @@ struct EventDetailView: View {
                     eventRepository: environment.eventRepository,
                     savedEventRepository: environment.savedEventRepository,
                     organizerRepository: environment.organizerRepository,
-                    scheduleRepository: environment.scheduleRepository
+                    scheduleRepository: environment.scheduleRepository,
+                    reminderRepository: environment.reminderRepository
                 )
             }
             await viewModel?.onAppear()
@@ -147,7 +148,7 @@ private struct EventDetailContent: View {
     private var reminder: some View {
         ReminderToggle(isOn: Binding(
             get: { viewModel.state.isReminderOn },
-            set: { _ in viewModel.toggleReminder() }
+            set: { newValue in Task { await viewModel.setReminder(newValue) } }
         ))
     }
 

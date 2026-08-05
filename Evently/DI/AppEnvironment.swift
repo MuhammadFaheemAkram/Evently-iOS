@@ -34,6 +34,11 @@ final class AppEnvironment {
     let profileRepository: any ProfileRepository
     let settingsRepository: any SettingsRepository
     let demoDataRepository: any DemoDataRepository
+    let reminderRepository: any ReminderRepository
+
+    // Side-effect coordinators (behind protocols)
+    let notificationScheduler: any NotificationScheduler
+    let backgroundCoordinator: any BackgroundTaskCoordinator
 
     private let seeder: DemoDataSeeder
     private var didBootstrap = false
@@ -43,6 +48,8 @@ final class AppEnvironment {
         router: Router = Router(),
         clock: any Clock = SystemClock(),
         settings: SettingsStore = SettingsStore(),
+        notificationScheduler: any NotificationScheduler = UNNotificationScheduler(),
+        backgroundCoordinator: (any BackgroundTaskCoordinator)? = nil,
         eventService: any EventService = FakeEventService(),
         organizerService: any OrganizerService = FakeOrganizerService(),
         scheduleService: any ScheduleService = FakeScheduleService()
@@ -51,6 +58,7 @@ final class AppEnvironment {
         self.clock = clock
         self.modelContainer = modelContainer
         self.settings = settings
+        self.notificationScheduler = notificationScheduler
 
         // All stores share the container's main context (main-actor bound).
         let context = modelContainer.mainContext
@@ -68,8 +76,19 @@ final class AppEnvironment {
         )
         self.seeder = seeder
 
-        self.eventRepository = EventRepositoryLive(service: eventService, store: eventStore)
-        self.savedEventRepository = SavedEventRepositoryLive(store: eventStore)
+        // Concrete locals (each a `@MainActor`, hence `Sendable`, class) so the
+        // background work closures can capture just what they need — not `self`,
+        // which isn't fully initialized yet.
+        let eventRepository = EventRepositoryLive(service: eventService, store: eventStore)
+        let savedEventRepository = SavedEventRepositoryLive(store: eventStore)
+        let reminderRepository = ReminderRepositoryLive(
+            scheduler: notificationScheduler,
+            settings: settings,
+            clock: clock
+        )
+
+        self.eventRepository = eventRepository
+        self.savedEventRepository = savedEventRepository
         self.searchRepository = SearchRepositoryLive(
             service: eventService,
             store: eventStore,
@@ -87,6 +106,55 @@ final class AppEnvironment {
         self.profileRepository = ProfileRepositoryLive(store: profileStore)
         self.settingsRepository = SettingsRepositoryLive(store: settings)
         self.demoDataRepository = DemoDataRepositoryLive(maintenanceStore: maintenanceStore, seeder: seeder)
+        self.reminderRepository = reminderRepository
+
+        self.backgroundCoordinator = backgroundCoordinator ?? BGTaskCoordinator(
+            eventSync: {
+                await Self.performEventSync(eventRepository: eventRepository)
+            },
+            reminderRefresh: {
+                await Self.performReminderRefresh(
+                    eventRepository: eventRepository,
+                    savedEventRepository: savedEventRepository,
+                    reminderRepository: reminderRepository
+                )
+            }
+        )
+    }
+
+    /// Background event sync: pull the latest events into the store.
+    func syncEventsInBackground() async {
+        await Self.performEventSync(eventRepository: eventRepository)
+    }
+
+    /// Background reminder refresh: reschedule reminders for saved and RSVP'd
+    /// events and refresh the daily summary.
+    func rescheduleRemindersInBackground() async {
+        await Self.performReminderRefresh(
+            eventRepository: eventRepository,
+            savedEventRepository: savedEventRepository,
+            reminderRepository: reminderRepository
+        )
+    }
+
+    // Shared implementations so the background closures and the instance methods
+    // stay in lockstep without capturing `self` during init.
+    private static func performEventSync(eventRepository: any EventRepository) async {
+        try? await eventRepository.refreshEvents()
+    }
+
+    private static func performReminderRefresh(
+        eventRepository: any EventRepository,
+        savedEventRepository: any SavedEventRepository,
+        reminderRepository: any ReminderRepository
+    ) async {
+        let saved = (try? savedEventRepository.savedEvents()) ?? []
+        let rsvped = ((try? eventRepository.upcomingEvents()) ?? []).filter(\.isRsvped)
+        var seen = Set<String>()
+        for event in saved + rsvped where seen.insert(event.id).inserted {
+            await reminderRepository.scheduleReminder(for: event)
+        }
+        await reminderRepository.refreshDailySummary()
     }
 
     /// True when the process is hosting a unit-test run.

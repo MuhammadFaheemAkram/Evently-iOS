@@ -2,7 +2,7 @@
 
 **Evently** is an offline-first iOS event-management app: discover, save, RSVP to, and manage events — all backed by local data with no real network required. It is built as an open-source, portfolio-quality reference app showcasing modern iOS architecture with SwiftUI, the Observation framework, SwiftData, and Swift Concurrency.
 
-> **Status:** Phase 6 (Organizer + Profile + Settings) complete. Every screen is now real: organizer profiles with their events, a user profile with activity counts and edit, and Settings with app-wide appearance, notification preferences, preferred city, and demo-data maintenance (clear cache / reset). Settings persist via an observable `UserDefaults`-backed store and drive the theme app-wide. All ten screens are live on the offline-first data layer, driven by `@Observable` view models and under test. Remaining phases add notifications/background (7) and documentation/CI (8).
+> **Status:** Phase 7 (Notifications + Background) complete. Local notifications (event reminders, RSVP confirmations, a daily summary) and background tasks (event sync, reminder refresh) are wired behind `NotificationScheduler` and `BackgroundTaskCoordinator` protocols, with a tested `ReminderRepository` owning the scheduling policy. All ten screens are live on the offline-first data layer, driven by `@Observable` view models and under test (90 tests). One phase remains: documentation & CI (8).
 
 ---
 
@@ -131,6 +131,7 @@ Tests use **Swift Testing** (`@Test`, `#expect`, `#require`) with protocol-based
 - [`docs/PHASE_4_SUMMARY.md`](docs/PHASE_4_SUMMARY.md) — Search + Saved phase write-up
 - [`docs/PHASE_5_SUMMARY.md`](docs/PHASE_5_SUMMARY.md) — RSVP + Tickets + Schedule phase write-up
 - [`docs/PHASE_6_SUMMARY.md`](docs/PHASE_6_SUMMARY.md) — Organizer + Profile + Settings phase write-up
+- [`docs/PHASE_7_SUMMARY.md`](docs/PHASE_7_SUMMARY.md) — Notifications + Background phase write-up
 - Additional docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `NOTIFICATIONS.md`, `BACKGROUND_TASKS.md`, `TESTING.md`, learning notes) are finalized in later phases.
 
 ---
@@ -151,7 +152,7 @@ _Screenshots will be added as feature screens are implemented (see `docs/SCREENS
 | 4 ✅ | Search + Saved |
 | 5 ✅ | RSVP + Tickets + Schedule |
 | 6 ✅ | Organizer + Profile + Settings |
-| 7 | Notifications + Background sync |
+| 7 ✅ | Notifications + Background sync |
 | 8 | Documentation & CI |
 
 ---

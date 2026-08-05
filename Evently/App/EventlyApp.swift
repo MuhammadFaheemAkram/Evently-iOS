@@ -14,7 +14,17 @@ import SwiftUI
 /// through a single, testable seam rather than reaching for globals.
 @main
 struct EventlyApp: App {
-    @State private var environment = AppEnvironment.bootstrapEnvironment()
+    @State private var environment: AppEnvironment
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let environment = AppEnvironment.bootstrapEnvironment()
+        _environment = State(initialValue: environment)
+        // BGTaskScheduler handlers must be registered before launch completes.
+        if !AppEnvironment.isRunningTests {
+            environment.backgroundCoordinator.registerHandlers()
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -26,6 +36,14 @@ struct EventlyApp: App {
             } else {
                 RootView()
                     .environment(environment)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // When the app goes to the background, ask the system to run our
+            // sync/reminder tasks later.
+            if phase == .background {
+                environment.backgroundCoordinator.scheduleEventSync()
+                environment.backgroundCoordinator.scheduleReminderRefresh()
             }
         }
     }

@@ -19,7 +19,8 @@ struct RSVPViewModelTests {
             eventId: eventId,
             eventRepository: environment.eventRepository,
             rsvpRepository: environment.rsvpRepository,
-            profileRepository: environment.profileRepository
+            profileRepository: environment.profileRepository,
+            reminderRepository: environment.reminderRepository
         )
         return (vm, environment)
     }
@@ -52,6 +53,11 @@ struct RSVPViewModelTests {
         // Persisted in the store.
         #expect((try? env.rsvpRepository.isRsvped(eventId: "evt-1")) == true)
         #expect(try env.ticketRepository.tickets().count == 1)
+
+        // Notifications: a confirmation was sent and a reminder scheduled.
+        let scheduler = TestSupport.scheduler(of: env)
+        #expect(scheduler.sentConfirmations.contains { $0.eventId == "evt-1" })
+        #expect(scheduler.scheduledReminders.contains { $0.eventId == "evt-1" })
     }
 
     @Test("canSubmit gates on an event and a selected type")

@@ -29,7 +29,8 @@ struct SettingsView: View {
             if viewModel == nil {
                 viewModel = SettingsViewModel(
                     settingsRepository: environment.settingsRepository,
-                    demoDataRepository: environment.demoDataRepository
+                    demoDataRepository: environment.demoDataRepository,
+                    reminderRepository: environment.reminderRepository
                 )
             }
         }
