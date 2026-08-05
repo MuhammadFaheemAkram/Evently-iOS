@@ -2,7 +2,7 @@
 
 **Evently** is an offline-first iOS event-management app: discover, save, RSVP to, and manage events — all backed by local data with no real network required. It is built as an open-source, portfolio-quality reference app showcasing modern iOS architecture with SwiftUI, the Observation framework, SwiftData, and Swift Concurrency.
 
-> **Status:** Phase 4 (Search + Saved) complete. Debounced search with a filter sheet and persisted recent searches, plus a fully-offline Saved list, join the live Discover and Event Detail screens on top of the offline-first data layer — all driven by `@Observable` view models and under test. Remaining screens (RSVP, Tickets, Schedule, Organizer, Profile, Settings) are placeholders, implemented phase by phase.
+> **Status:** Phase 5 (RSVP + Tickets + Schedule) complete. The full attendee journey now works: RSVP with ticket-type selection and a navigate-to-ticket effect, a Tickets screen with upcoming/past tabs and a real scannable QR, and a day-filterable Schedule with bookmarks — on top of the offline-first data layer, driven by `@Observable` view models and under test. Remaining screens (Organizer, Profile, Settings) are placeholders, implemented phase by phase.
 
 ---
 
@@ -129,6 +129,7 @@ Tests use **Swift Testing** (`@Test`, `#expect`, `#require`) with protocol-based
 - [`docs/PHASE_2_SUMMARY.md`](docs/PHASE_2_SUMMARY.md) — Data Layer phase write-up
 - [`docs/PHASE_3_SUMMARY.md`](docs/PHASE_3_SUMMARY.md) — Discover + Event Detail phase write-up
 - [`docs/PHASE_4_SUMMARY.md`](docs/PHASE_4_SUMMARY.md) — Search + Saved phase write-up
+- [`docs/PHASE_5_SUMMARY.md`](docs/PHASE_5_SUMMARY.md) — RSVP + Tickets + Schedule phase write-up
 - Additional docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `NOTIFICATIONS.md`, `BACKGROUND_TASKS.md`, `TESTING.md`, learning notes) are finalized in later phases.
 
 ---
@@ -147,7 +148,7 @@ _Screenshots will be added as feature screens are implemented (see `docs/SCREENS
 | 2 ✅ | Data layer — models, DTOs, SwiftData store, fake services, repositories |
 | 3 ✅ | Discover + Event Detail |
 | 4 ✅ | Search + Saved |
-| 5 | RSVP + Tickets + Schedule |
+| 5 ✅ | RSVP + Tickets + Schedule |
 | 6 | Organizer + Profile + Settings |
 | 7 | Notifications + Background sync |
 | 8 | Documentation & CI |
