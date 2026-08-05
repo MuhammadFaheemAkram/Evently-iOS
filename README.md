@@ -2,13 +2,13 @@
 
 **Evently** is an offline-first iOS event-management app: discover, save, RSVP to, and manage events — all backed by local data with no real network required. It is built as an open-source, portfolio-quality reference app showcasing modern iOS architecture with SwiftUI, the Observation framework, SwiftData, and Swift Concurrency.
 
-> **Status:** Phase 7 (Notifications + Background) complete. Local notifications (event reminders, RSVP confirmations, a daily summary) and background tasks (event sync, reminder refresh) are wired behind `NotificationScheduler` and `BackgroundTaskCoordinator` protocols, with a tested `ReminderRepository` owning the scheduling policy. All ten screens are live on the offline-first data layer, driven by `@Observable` view models and under test (90 tests). One phase remains: documentation & CI (8).
+> **Status:** Complete (v1.0.0). All eight phases are done — ten screens live on an offline-first data layer, driven by `@Observable` view models, with notifications and background sync behind protocols, **90 tests** passing, and full documentation + CI. See the [roadmap](docs/ROADMAP.md) and [screenshots](docs/SCREENSHOTS.md).
 
 ---
 
 ## Features
 
-Evently is being built in phases. When complete it will let users:
+Evently lets users:
 
 - Browse featured and upcoming events by category (Discover)
 - Search events (debounced) with filters and recent searches
@@ -125,20 +125,35 @@ Tests use **Swift Testing** (`@Test`, `#expect`, `#require`) with protocol-based
 
 ## Documentation
 
-- [`docs/PHASE_1_SUMMARY.md`](docs/PHASE_1_SUMMARY.md) — Foundation phase write-up
-- [`docs/PHASE_2_SUMMARY.md`](docs/PHASE_2_SUMMARY.md) — Data Layer phase write-up
-- [`docs/PHASE_3_SUMMARY.md`](docs/PHASE_3_SUMMARY.md) — Discover + Event Detail phase write-up
-- [`docs/PHASE_4_SUMMARY.md`](docs/PHASE_4_SUMMARY.md) — Search + Saved phase write-up
-- [`docs/PHASE_5_SUMMARY.md`](docs/PHASE_5_SUMMARY.md) — RSVP + Tickets + Schedule phase write-up
-- [`docs/PHASE_6_SUMMARY.md`](docs/PHASE_6_SUMMARY.md) — Organizer + Profile + Settings phase write-up
-- [`docs/PHASE_7_SUMMARY.md`](docs/PHASE_7_SUMMARY.md) — Notifications + Background phase write-up
-- Additional docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `NOTIFICATIONS.md`, `BACKGROUND_TASKS.md`, `TESTING.md`, learning notes) are finalized in later phases.
+**Guides**
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — layers, data flow, and the rules that keep it testable
+- [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — DTO / entity / domain models, SwiftData schema, seed data
+- [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md) — local notifications behind `NotificationScheduler`
+- [`docs/BACKGROUND_TASKS.md`](docs/BACKGROUND_TASKS.md) — `BGTaskScheduler` behind `BackgroundTaskCoordinator`
+- [`docs/TESTING.md`](docs/TESTING.md) — Swift Testing approach, fakes, and gotchas
+- [`docs/LEARNING_NOTES.md`](docs/LEARNING_NOTES.md) — every iOS/Swift concept, with pointers into the code
+- [`docs/INTERVIEW_NOTES.md`](docs/INTERVIEW_NOTES.md) — Q&A tailored to the app
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) · [`docs/SCREENSHOTS.md`](docs/SCREENSHOTS.md)
+
+**Phase write-ups**
+
+- [Phase 1 — Foundation](docs/PHASE_1_SUMMARY.md) · [Phase 2 — Data Layer](docs/PHASE_2_SUMMARY.md) · [Phase 3 — Discover + Detail](docs/PHASE_3_SUMMARY.md) · [Phase 4 — Search + Saved](docs/PHASE_4_SUMMARY.md)
+- [Phase 5 — RSVP + Tickets + Schedule](docs/PHASE_5_SUMMARY.md) · [Phase 6 — Organizer + Profile + Settings](docs/PHASE_6_SUMMARY.md) · [Phase 7 — Notifications + Background](docs/PHASE_7_SUMMARY.md) · [Phase 8 — Documentation & CI](docs/PHASE_8_SUMMARY.md)
 
 ---
 
 ## Screenshots
 
-_Screenshots will be added as feature screens are implemented (see `docs/SCREENSHOTS.md`, forthcoming)._
+| Discover | Event Detail | Search | Tickets |
+|---|---|---|---|
+| ![Discover](docs/screenshots/01-discover.png) | ![Event Detail](docs/screenshots/02-event-detail.png) | ![Search](docs/screenshots/03-search.png) | ![Tickets](docs/screenshots/05-tickets.png) |
+
+| Schedule | Saved | Profile | Settings |
+|---|---|---|---|
+| ![Schedule](docs/screenshots/06-schedule.png) | ![Saved](docs/screenshots/07-saved.png) | ![Profile](docs/screenshots/09-profile.png) | ![Settings](docs/screenshots/10-settings.png) |
+
+More (Filters, Organizer, Dark mode) in [`docs/SCREENSHOTS.md`](docs/SCREENSHOTS.md).
 
 ---
 
@@ -153,7 +168,7 @@ _Screenshots will be added as feature screens are implemented (see `docs/SCREENS
 | 5 ✅ | RSVP + Tickets + Schedule |
 | 6 ✅ | Organizer + Profile + Settings |
 | 7 ✅ | Notifications + Background sync |
-| 8 | Documentation & CI |
+| 8 ✅ | Documentation & CI |
 
 ---
 
