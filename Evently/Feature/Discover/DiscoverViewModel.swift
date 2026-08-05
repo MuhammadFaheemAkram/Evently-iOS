@@ -45,10 +45,12 @@ final class DiscoverViewModel {
         self.unsaveEvent = UnsaveEventUseCase(repository: savedEventRepository)
     }
 
-    /// First appearance: show cached data, then refresh from the network.
+    /// On every appearance re-read the store (cheap) so changes made elsewhere —
+    /// saves, or a demo-data reset from Settings — are reflected. The network
+    /// refresh runs only once.
     func onAppear() async {
-        guard !state.hasLoaded else { return }
         readFromStore()
+        guard !state.hasLoaded else { return }
         if state.isEmpty { state.isLoading = true }
         await refresh()
         state.isLoading = false

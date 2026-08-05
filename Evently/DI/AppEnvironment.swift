@@ -21,6 +21,7 @@ final class AppEnvironment {
     let router: Router
     let clock: any Clock
     let modelContainer: ModelContainer
+    let settings: SettingsStore
 
     // Repositories (protocol-typed so callers stay decoupled from Data/)
     let eventRepository: any EventRepository
@@ -31,6 +32,8 @@ final class AppEnvironment {
     let scheduleRepository: any ScheduleRepository
     let organizerRepository: any OrganizerRepository
     let profileRepository: any ProfileRepository
+    let settingsRepository: any SettingsRepository
+    let demoDataRepository: any DemoDataRepository
 
     private let seeder: DemoDataSeeder
     private var didBootstrap = false
@@ -39,6 +42,7 @@ final class AppEnvironment {
         modelContainer: ModelContainer,
         router: Router = Router(),
         clock: any Clock = SystemClock(),
+        settings: SettingsStore = SettingsStore(),
         eventService: any EventService = FakeEventService(),
         organizerService: any OrganizerService = FakeOrganizerService(),
         scheduleService: any ScheduleService = FakeScheduleService()
@@ -46,6 +50,7 @@ final class AppEnvironment {
         self.router = router
         self.clock = clock
         self.modelContainer = modelContainer
+        self.settings = settings
 
         // All stores share the container's main context (main-actor bound).
         let context = modelContainer.mainContext
@@ -54,6 +59,14 @@ final class AppEnvironment {
         let scheduleStore = ScheduleStore(context: context)
         let recentSearchStore = RecentSearchStore(context: context)
         let profileStore = ProfileStore(context: context)
+        let maintenanceStore = MaintenanceStore(context: context)
+
+        let seeder = DemoDataSeeder(
+            eventStore: eventStore,
+            scheduleStore: scheduleStore,
+            profileStore: profileStore
+        )
+        self.seeder = seeder
 
         self.eventRepository = EventRepositoryLive(service: eventService, store: eventStore)
         self.savedEventRepository = SavedEventRepositoryLive(store: eventStore)
@@ -72,12 +85,8 @@ final class AppEnvironment {
         self.scheduleRepository = ScheduleRepositoryLive(service: scheduleService, store: scheduleStore)
         self.organizerRepository = OrganizerRepositoryLive(service: organizerService, store: eventStore)
         self.profileRepository = ProfileRepositoryLive(store: profileStore)
-
-        self.seeder = DemoDataSeeder(
-            eventStore: eventStore,
-            scheduleStore: scheduleStore,
-            profileStore: profileStore
-        )
+        self.settingsRepository = SettingsRepositoryLive(store: settings)
+        self.demoDataRepository = DemoDataRepositoryLive(maintenanceStore: maintenanceStore, seeder: seeder)
     }
 
     /// True when the process is hosting a unit-test run.

@@ -31,6 +31,13 @@ enum TestSupport {
         return container.mainContext
     }
 
+    /// An isolated, ephemeral settings store so tests never touch standard
+    /// `UserDefaults`.
+    static func makeSettingsStore() -> SettingsStore {
+        let suite = "evently.tests.\(UUID().uuidString)"
+        return SettingsStore(defaults: UserDefaults(suiteName: suite) ?? .standard)
+    }
+
     /// A fully-wired environment on an in-memory store with instant fakes.
     /// Not seeded — refresh a repository explicitly in the test.
     ///
@@ -42,6 +49,7 @@ enum TestSupport {
         return AppEnvironment(
             modelContainer: container,
             clock: FixedClock(now: referenceDate),
+            settings: makeSettingsStore(),
             eventService: FakeEventService(artificialDelay: .zero),
             organizerService: FakeOrganizerService(artificialDelay: .zero),
             scheduleService: FakeScheduleService(artificialDelay: .zero)
@@ -56,6 +64,7 @@ enum TestSupport {
         return AppEnvironment(
             modelContainer: container,
             clock: FixedClock(now: referenceDate),
+            settings: makeSettingsStore(),
             eventService: eventService,
             organizerService: FakeOrganizerService(artificialDelay: .zero),
             scheduleService: FakeScheduleService(artificialDelay: .zero)

@@ -27,6 +27,7 @@ struct RootView: View {
             }
         }
         .modelContainer(environment.modelContainer)
+        .preferredColorScheme(environment.settings.theme.colorScheme)
         .task { await environment.bootstrap() }
     }
 }

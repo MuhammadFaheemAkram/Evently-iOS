@@ -7,23 +7,159 @@
 
 import SwiftUI
 
-/// Profile tab — user details, counts, and an entry point to Settings.
-///
-/// Phase 1 placeholder that demonstrates pushing the `.settings` route.
+/// Profile tab: the user, their RSVP and saved counts, edit, and an entry to
+/// Settings.
 struct ProfileView: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var viewModel: ProfileViewModel?
+    @State private var showEdit = false
 
     var body: some View {
-        PlaceholderScreen(
-            title: "Profile",
-            systemImage: "person.crop.circle",
-            message: "Your profile, RSVP and saved counts arrive in Phase 6."
-        ) {
-            EButton("Open Settings", systemImage: "gearshape", style: .secondary) {
-                environment.router.push(.settings)
+        Group {
+            if let viewModel {
+                content(viewModel)
+            } else {
+                LoadingView()
             }
         }
         .navigationTitle("Profile")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    environment.router.push(.settings)
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("Settings")
+            }
+        }
+        .task {
+            if viewModel == nil {
+                viewModel = ProfileViewModel(
+                    profileRepository: environment.profileRepository,
+                    ticketRepository: environment.ticketRepository,
+                    savedEventRepository: environment.savedEventRepository
+                )
+            }
+            viewModel?.onAppear()
+        }
+    }
+
+    private func content(_ viewModel: ProfileViewModel) -> some View {
+        ScrollView {
+            VStack(spacing: Theme.Spacing.xl) {
+                header(viewModel)
+                statsRow(viewModel)
+                EButton("Edit profile", systemImage: "pencil", style: .secondary) {
+                    showEdit = true
+                }
+                .padding(.horizontal, Theme.Spacing.lg)
+            }
+            .padding(.vertical, Theme.Spacing.xl)
+        }
+        .sheet(isPresented: $showEdit) {
+            if let profile = viewModel.state.profile {
+                EditProfileView(profile: profile) { name, email in
+                    viewModel.save(name: name, email: email)
+                }
+            }
+        }
+    }
+
+    private func header(_ viewModel: ProfileViewModel) -> some View {
+        VStack(spacing: Theme.Spacing.md) {
+            AsyncImage(url: viewModel.state.profile?.avatarURL) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    Circle()
+                        .fill(Theme.Colors.accent.opacity(0.2))
+                        .overlay(Image(systemName: "person.fill").font(.largeTitle).foregroundStyle(Theme.Colors.accent))
+                }
+            }
+            .frame(width: 96, height: 96)
+            .clipShape(Circle())
+
+            VStack(spacing: 2) {
+                Text(viewModel.state.profile?.name ?? "—")
+                    .font(.title2.bold())
+                Text(viewModel.state.profile?.email ?? "")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.Colors.secondaryText)
+            }
+        }
+    }
+
+    private func statsRow(_ viewModel: ProfileViewModel) -> some View {
+        HStack(spacing: Theme.Spacing.md) {
+            statTile(value: viewModel.state.rsvpCount, label: "RSVPs", systemImage: "ticket")
+            statTile(value: viewModel.state.savedCount, label: "Saved", systemImage: "heart")
+        }
+        .padding(.horizontal, Theme.Spacing.lg)
+    }
+
+    private func statTile(value: Int, label: String, systemImage: String) -> some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .foregroundStyle(Theme.Colors.accent)
+            Text("\(value)")
+                .font(.title2.bold())
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Theme.Colors.secondaryText)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(Theme.Spacing.lg)
+        .eventlyCard()
+    }
+}
+
+/// Sheet for editing the user's name and email.
+private struct EditProfileView: View {
+    let profile: UserProfile
+    let onSave: (_ name: String, _ email: String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var email: String
+
+    init(profile: UserProfile, onSave: @escaping (String, String) -> Void) {
+        self.profile = profile
+        self.onSave = onSave
+        _name = State(initialValue: profile.name)
+        _email = State(initialValue: profile.email)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Name") {
+                    TextField("Name", text: $name)
+                        .textInputAutocapitalization(.words)
+                }
+                Section("Email") {
+                    TextField("Email", text: $email)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+            }
+            .navigationTitle("Edit profile")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(name, email)
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
     }
 }
 
