@@ -71,7 +71,7 @@ private struct EventDetailContent: View {
                         reminder
                         agenda
                     }
-                    .padding(.horizontal, Theme.Spacing.lg)
+                    .padding(.horizontal, Theme.Spacing.lg * 2)
                 }
                 .padding(.bottom, Theme.Spacing.lg)
             }
