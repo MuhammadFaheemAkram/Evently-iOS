@@ -31,6 +31,15 @@ final class EventEntity {
     var isFeatured: Bool
     var isSaved: Bool
     var isRsvped: Bool
+    // Phase 9A (new properties need defaults: SwiftData then migrates an
+    // existing store by itself).
+    var seatsLeft: Int = 0
+    var address: String? = nil
+    /// The ticket types on sale: a Codable array stored as one attribute.
+    var ticketOptions: [TicketOption] = []
+    /// True once `GET /events/{id}` filled description, address and ticket
+    /// types. A list response must not blank those (see `EventUpsert`).
+    var hasDetails: Bool = false
 
     init(
         id: String,

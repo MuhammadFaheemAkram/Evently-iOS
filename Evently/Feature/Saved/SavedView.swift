@@ -49,11 +49,11 @@ private struct SavedContent: View {
                         EventCard(
                             event: event,
                             onOpen: { router.push(.eventDetail(eventId: event.id)) },
-                            onToggleSave: { viewModel.remove(event) }
+                            onToggleSave: { Task { await viewModel.remove(event) } }
                         )
                         .contextMenu {
                             Button(role: .destructive) {
-                                viewModel.remove(event)
+                                Task { await viewModel.remove(event) }
                             } label: {
                                 Label("Remove", systemImage: "heart.slash")
                             }

@@ -2,32 +2,38 @@
 //  OrganizerRepositoryLive.swift
 //  Evently
 //
-//  Created by BitFuse on 05/08/2026.
+//  Created by BitFuse on 30/07/2026.
 //
 
 import Foundation
 
-/// Offline-first `OrganizerRepository`: serves organizers from the store when
-/// present, otherwise fetches from the API and caches the result.
+/// Organizers from the server (Phase 9A).
 @MainActor
 final class OrganizerRepositoryLive: OrganizerRepository {
-    private let service: any OrganizerService
+    private let api: EventlyAPI
     private let store: EventStore
 
-    init(service: any OrganizerService, store: EventStore) {
-        self.service = service
+    init(api: EventlyAPI, store: EventStore) {
+        self.api = api
         self.store = store
     }
 
+    /// Always asks the server (before 9A: the cache first, the network only
+    /// if missing), for the organizer AND its events at the same time.
+    /// Offline, the cached organizer is returned.
     func organizer(id: String) async throws -> Organizer {
-        if let cached = try store.organizer(id: id), !cached.name.isEmpty {
+        do {
+            async let organizerCall = api.organizer(id: id)
+            async let eventsCall = api.organizerEvents(id: id)
+            let (dto, events) = try await (organizerCall, eventsCall)
+            let entity = try store.findOrCreateOrganizer(id: id)
+            OrganizerMapper.apply(dto, to: entity)
+            try EventUpsert.upsert(events.items, into: store)
+            return OrganizerMapper.domain(from: entity)
+        } catch AppError.network {
+            guard let cached = try store.organizer(id: id), !cached.name.isEmpty else { throw AppError.network }
             return OrganizerMapper.domain(from: cached)
         }
-        let dto = try await service.organizer(id: id)
-        let entity = try store.findOrCreateOrganizer(id: id)
-        OrganizerMapper.apply(dto, to: entity)
-        try store.save()
-        return OrganizerMapper.domain(from: entity)
     }
 
     func events(forOrganizer organizerId: String) throws -> [Event] {

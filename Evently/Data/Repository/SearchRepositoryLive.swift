@@ -2,40 +2,52 @@
 //  SearchRepositoryLive.swift
 //  Evently
 //
-//  Created by BitFuse on 05/08/2026.
+//  Created by BitFuse on 30/07/2026.
 //
 
 import Foundation
 
-/// `SearchRepository` that queries the API, persists matches offline (so their
-/// saved/RSVP state is correct and cached), and records recent terms.
+/// Search on the server (Phase 9A): PostgreSQL full-text search, so
+/// "workshops" also finds "Workshop". Offline, it falls back to matching the
+/// cached events on the phone, as the Android app does.
 @MainActor
 final class SearchRepositoryLive: SearchRepository {
-    private let service: any EventService
+    private let api: EventlyAPI
     private let store: EventStore
     private let recentSearchStore: RecentSearchStore
     private let clock: any Clock
 
-    init(
-        service: any EventService,
-        store: EventStore,
-        recentSearchStore: RecentSearchStore,
-        clock: any Clock
-    ) {
-        self.service = service
+    init(api: EventlyAPI, store: EventStore, recentSearchStore: RecentSearchStore, clock: any Clock) {
+        self.api = api
         self.store = store
         self.recentSearchStore = recentSearchStore
         self.clock = clock
     }
 
     func search(query: String) async throws -> [Event] {
-        let dtos = try await service.searchEvents(query: query)
-        try EventUpsert.upsert(dtos, into: store)
-        // Read the matched events back from the store so flags are authoritative.
-        let ids = Set(dtos.map(\.id))
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let page = try await api.events(query: trimmed)
+            try EventUpsert.upsert(page.items, into: store)
+            // Read back from the cache, in the server's order (best match first).
+            return try page.items.compactMap { try store.event(id: $0.id) }.map(EventMapper.domain(from:))
+        } catch AppError.network {
+            return try cachedMatches(trimmed)
+        }
+    }
+
+    /// The pre-9A search, over cached events only.
+    private func cachedMatches(_ query: String) throws -> [Event] {
+        let needle = query.lowercased()
         return try store.allEvents()
-            .filter { ids.contains($0.id) }
             .map(EventMapper.domain(from:))
+            .filter { event in
+                needle.isEmpty
+                    || event.title.lowercased().contains(needle)
+                    || event.description.lowercased().contains(needle)
+                    || event.organizer.name.lowercased().contains(needle)
+                    || (event.location.city?.lowercased().contains(needle) ?? false)
+            }
     }
 
     func recentSearches() throws -> [String] {

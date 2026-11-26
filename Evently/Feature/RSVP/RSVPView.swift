@@ -30,7 +30,6 @@ struct RSVPView: View {
                     eventId: eventId,
                     eventRepository: environment.eventRepository,
                     rsvpRepository: environment.rsvpRepository,
-                    profileRepository: environment.profileRepository,
                     reminderRepository: environment.reminderRepository
                 )
             }
@@ -90,6 +89,8 @@ private struct RSVPContent: View {
         .padding(.horizontal, Theme.Spacing.lg)
     }
 
+    /// Phase 9A: the event's REAL ticket types, with price and seats left;
+    /// a sold-out one is shown but can't be chosen.
     private var ticketTypeSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Ticket type")
@@ -97,26 +98,36 @@ private struct RSVPContent: View {
                 .padding(.horizontal, Theme.Spacing.lg)
 
             VStack(spacing: Theme.Spacing.sm) {
-                ForEach(TicketType.allCases) { type in
-                    ticketOption(type)
+                if viewModel.state.options.isEmpty {
+                    Text("No tickets are on sale for this event.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.Colors.secondaryText)
+                }
+                ForEach(viewModel.state.options) { option in
+                    ticketOption(option)
                 }
             }
             .padding(.horizontal, Theme.Spacing.lg)
         }
     }
 
-    private func ticketOption(_ type: TicketType) -> some View {
-        let isSelected = viewModel.state.selectedTicketType == type
+    private func ticketOption(_ option: TicketOption) -> some View {
+        let isSelected = viewModel.state.selectedOptionId == option.id
         return Button {
-            viewModel.selectTicketType(type)
+            viewModel.selectOption(option)
         } label: {
             HStack(spacing: Theme.Spacing.md) {
-                Image(systemName: type.iconSystemName)
+                Image(systemName: option.type.iconSystemName)
                     .foregroundStyle(isSelected ? Theme.Colors.accent : Theme.Colors.secondaryText)
                     .frame(width: 24)
-                Text(type.displayName)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Theme.Colors.primaryText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(option.type.displayName) · \(option.priceLabel)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.Colors.primaryText)
+                    Text(option.isSoldOut ? "Sold out" : "\(option.seatsLeft) seats left")
+                        .font(.caption)
+                        .foregroundStyle(option.isSoldOut ? Theme.Colors.destructive : Theme.Colors.secondaryText)
+                }
                 Spacer()
                 Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(isSelected ? Theme.Colors.accent : Theme.Colors.tertiaryText)
@@ -128,8 +139,10 @@ private struct RSVPContent: View {
                     .stroke(isSelected ? Theme.Colors.accent : .clear, lineWidth: 1.5)
             )
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
+            .opacity(option.isSoldOut ? 0.5 : 1)
         }
         .buttonStyle(.plain)
+        .disabled(option.isSoldOut)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 

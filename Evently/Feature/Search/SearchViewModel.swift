@@ -111,12 +111,12 @@ final class SearchViewModel {
         Task { await performSearch() }
     }
 
-    func toggleSave(_ event: Event) {
+    func toggleSave(_ event: Event) async {
         do {
             if event.isSaved {
-                try unsaveEvent(eventId: event.id)
+                try await unsaveEvent(eventId: event.id)
             } else {
-                try saveEvent(eventId: event.id)
+                try await saveEvent(eventId: event.id)
             }
             if let index = state.results.firstIndex(where: { $0.id == event.id }) {
                 state.results[index].isSaved.toggle()

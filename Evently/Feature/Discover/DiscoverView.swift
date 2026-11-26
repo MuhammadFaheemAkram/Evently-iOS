@@ -90,7 +90,7 @@ private struct DiscoverContent: View {
                         FeaturedEventCard(
                             event: event,
                             onOpen: { open(event) },
-                            onToggleSave: { viewModel.toggleSave(event) }
+                            onToggleSave: { Task { await viewModel.toggleSave(event) } }
                         )
                         .padding(.horizontal, Theme.Spacing.lg)
                     }
@@ -145,11 +145,11 @@ private struct DiscoverContent: View {
                         EventCard(
                             event: event,
                             onOpen: { open(event) },
-                            onToggleSave: { viewModel.toggleSave(event) }
+                            onToggleSave: { Task { await viewModel.toggleSave(event) } }
                         )
                         .contextMenu {
                             Button {
-                                viewModel.toggleSave(event)
+                                Task { await viewModel.toggleSave(event) }
                             } label: {
                                 Label(event.isSaved ? "Remove from saved" : "Save", systemImage: event.isSaved ? "heart.slash" : "heart")
                             }

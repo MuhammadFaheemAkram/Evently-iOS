@@ -18,8 +18,7 @@ final class SettingsViewModel {
     private let updateNotifications: UpdateNotificationSettingUseCase
     private let updateReminderLead: UpdateReminderLeadUseCase
     private let updatePreferredCity: UpdatePreferredCityUseCase
-    private let clearCacheUseCase: ClearCacheUseCase
-    private let resetDemoDataUseCase: ResetDemoDataUseCase
+    private let authRepository: AuthRepository
     private let requestAuthorization: RequestNotificationAuthorizationUseCase
     private let refreshDailySummary: RefreshDailySummaryUseCase
 
@@ -28,16 +27,15 @@ final class SettingsViewModel {
 
     init(
         settingsRepository: any SettingsRepository,
-        demoDataRepository: any DemoDataRepository,
+        authRepository: AuthRepository,
         reminderRepository: any ReminderRepository
     ) {
+        self.authRepository = authRepository
         self.observeSettings = ObserveSettingsUseCase(repository: settingsRepository)
         self.updateTheme = UpdateThemeUseCase(repository: settingsRepository)
         self.updateNotifications = UpdateNotificationSettingUseCase(repository: settingsRepository)
         self.updateReminderLead = UpdateReminderLeadUseCase(repository: settingsRepository)
         self.updatePreferredCity = UpdatePreferredCityUseCase(repository: settingsRepository)
-        self.clearCacheUseCase = ClearCacheUseCase(repository: demoDataRepository)
-        self.resetDemoDataUseCase = ResetDemoDataUseCase(repository: demoDataRepository)
         self.requestAuthorization = RequestNotificationAuthorizationUseCase(repository: reminderRepository)
         self.refreshDailySummary = RefreshDailySummaryUseCase(repository: reminderRepository)
     }
@@ -64,22 +62,15 @@ final class SettingsViewModel {
     func setReminderLead(_ lead: ReminderLeadTime) { updateReminderLead(lead) }
     func setPreferredCity(_ city: String) { updatePreferredCity(city) }
 
-    func clearCache() {
-        do {
-            try clearCacheUseCase()
-            statusMessage = "Cache cleared."
-        } catch {
-            statusMessage = "Couldn't clear the cache."
-        }
-    }
+    /// Phase 9A: replaces "Clear cache" and "Reset demo data". Revokes the
+    /// refresh token on the server, forgets the tokens, wipes this phone's
+    /// copy and its reminders; the app then shows the login screen.
+    private(set) var isLoggingOut = false
 
-    func resetDemoData() {
-        do {
-            try resetDemoDataUseCase()
-            statusMessage = "Demo data reset."
-        } catch {
-            statusMessage = "Couldn't reset demo data."
-        }
+    func logOut() async {
+        isLoggingOut = true
+        await authRepository.logout()
+        isLoggingOut = false
     }
 
     func acknowledgeStatus() { statusMessage = nil }

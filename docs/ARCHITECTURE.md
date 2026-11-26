@@ -23,10 +23,10 @@ Evently is a **layered, unidirectional, offline-first** SwiftUI app. This docume
 │ Domain/             Models · Repository protocols · UseCases     │  Business
 │                     (Event, EventRepository, RsvpEventUseCase)   │  (no platform imports)
 ├───────────────────────────────────────────────────────────────┤
-│ Data/               Repository impls · Mappers · Seeder          │  Data
+│ Data/               Repository impls · Mappers (9A: no seeder)    │  Data
 │                     (EventRepositoryLive, EventMapper)           │
 ├───────────────────────────────────────────────────────────────┤
-│ Core/  Networking (fake services + DTOs + JSON)                 │  Infrastructure
+│ Core/  Networking (9A: APIClient + EventlyAPI + DTOs) · Auth    │  Infrastructure
 │        Persistence (SwiftData entities, stores, container)      │
 │        Storage (SettingsStore) · Notifications · Background      │
 │        Navigation (Route/Router) · DesignSystem                 │
@@ -44,20 +44,21 @@ SwiftUI View
   → @Observable ViewModel (reads state, sends intents)
      → UseCase
         → Repository (protocol)
-           → SwiftData store   ⇆   Fake API service (bundled JSON)
+           → SwiftData store   ⇆   Evently API (9A; fakes on `main`)
   ← state flows back up to the View
 ```
 
 The two halves meet at **SwiftData**:
 
-- **Refresh** path: `Fake service (DTO) → Repository upsert (Mapper) → SwiftData`.
+- **Refresh** path: `EventlyAPI (DTO) → Repository upsert (Mapper) → SwiftData`.
+- **Write** path (9A): server first (`PUT`, `POST`, `DELETE`), then the server's answer into SwiftData. Offline, a write fails with a clear message; there is no sync queue.
 - **Read** path: `SwiftData (Entity) → Repository (Mapper) → domain model → ViewModel → View`.
 
-Because reads come from the store and only writes come from the (fake) network, the app works offline: cached data renders even when a refresh fails.
+Because reads come from the store, the app keeps working offline: cached data renders even when a refresh fails. Phase 9A adds the session gate (`RootView`: login screen or tabs) and wipes the store at login and logout. See [PHASE_9A_SUMMARY](PHASE_9A_SUMMARY.md).
 
 ## Composition root
 
-`AppEnvironment` (in `DI/`) is the single place that assembles the app: it builds the `ModelContainer`, the persistence stores, the fake services, all repositories, the `SettingsStore`, the `NotificationScheduler`, and the `BackgroundTaskCoordinator`. It is injected into SwiftUI via `.environment(...)`, and every screen resolves its dependencies from it. Tests construct an `AppEnvironment` with an in-memory container and fake side-effect implementations.
+`AppEnvironment` (in `DI/`) is the single place that assembles the app: it builds the `ModelContainer`, the persistence stores, the API client and `AuthSession` (9A), all repositories, the `SettingsStore`, the `NotificationScheduler`, and the `BackgroundTaskCoordinator`. It is injected into SwiftUI via `.environment(...)`, and every screen resolves its dependencies from it. Tests construct an `AppEnvironment` with an in-memory container, fake side-effect implementations and (9A) a fake server.
 
 ## Navigation
 

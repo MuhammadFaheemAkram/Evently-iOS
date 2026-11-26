@@ -35,50 +35,43 @@ struct MapperTests {
         #expect(event.location.displayLabel == "Moscone · San Francisco")
     }
 
+    // A cached row with a category this version doesn't know (written by a
+    // newer app, say) must still show: it falls back to Community.
     @Test("Unknown raw category falls back to a safe default")
     func unknownCategoryFallback() {
         let entity = TestSupport.makeEvent(id: "e1")
         entity.categoryRaw = "not-a-real-category"
         let event = EventMapper.domain(from: entity)
-        #expect(event.category == .technology)
+        #expect(event.category == .community)
     }
 
-    @Test("Ticket DTO maps to entity and back to domain")
-    func ticketRoundTrip() {
-        let dto = TicketDTO(
-            id: "t1",
-            eventId: "e1",
-            userName: "Alex",
-            ticketType: TicketType.vip.rawValue,
-            qrCodeText: "QR",
-            createdAt: TestSupport.referenceDate
-        )
-        let entity = TicketMapper.entity(from: dto)
+    // Phase 9A: a ticket is the server's JSON → SwiftData row → domain value.
+    @Test("Ticket JSON maps to entity and back to domain")
+    func ticketRoundTrip() throws {
+        let dtos = try JSONDecoder().decode([TicketDTO].self, from: Data(Fixture.text("tickets_upcoming").utf8))
+        let entity = try TicketMapper.entity(from: try #require(dtos.first), userName: "Alex Morgan")
         let ticket = TicketMapper.domain(from: entity)
 
-        #expect(ticket.id == "t1")
-        #expect(ticket.ticketType == .vip)
-        #expect(ticket.qrCodeText == "QR")
+        #expect(ticket.id == Fixture.ticketId)
+        #expect(ticket.eventId == Fixture.androidBuildersId)
+        #expect(ticket.ticketType == .free)
+        #expect(ticket.qrCodeText == "ken3gcLn6WHjx-McoqPtaw")
+        #expect(ticket.userName == "Alex Morgan")
+        #expect(ticket.status == .registered)
+        #expect(ticket.isActive)
     }
 
-    @Test("EventDTO JSON decodes with ISO-8601 dates")
+    // The list JSON the app reads most often, decoded with the app's own DTO.
+    @Test("Event list JSON decodes with ISO-8601 dates")
     func dtoDecoding() throws {
-        let json = """
-        [{
-          "id": "e1", "title": "T", "description": "D", "category": "music",
-          "organizer": { "id": "o1", "name": "N", "bio": "B", "avatarURL": null, "totalEvents": 1 },
-          "startTime": "2026-08-20T16:00:00Z", "endTime": "2026-08-20T18:00:00Z",
-          "location": { "isOnline": false, "venue": "V", "city": "C" },
-          "bannerURL": null, "attendeeCount": 10, "priceType": "paid", "isFeatured": true
-        }]
-        """
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let dtos = try decoder.decode([EventDTO].self, from: Data(json.utf8))
+        let page = try JSONDecoder().decode(EventPageDTO.self, from: Data(Fixture.text("events_page").utf8))
 
-        #expect(dtos.count == 1)
-        #expect(dtos[0].category == "music")
-        #expect(dtos[0].isFeatured)
-        #expect(dtos[0].location.city == "C")
+        #expect(page.items.count == 7)
+        #expect(page.nextCursor == nil)
+        let summit = page.items[0]
+        #expect(summit.category == "DESIGN")
+        #expect(summit.isFeatured == true)
+        #expect(summit.city == "San Francisco")
+        #expect(try APIFormat.date(summit.startsAt) == ISO8601DateFormatter().date(from: "2026-11-27T18:00:00Z"))
     }
 }

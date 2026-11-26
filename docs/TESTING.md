@@ -1,6 +1,6 @@
 # Testing
 
-Evently uses **Swift Testing** (`@Test`, `#expect`, `#require`) with protocol-based fakes and an in-memory `ModelContainer`. The suite has **90 tests across 22 suites** and runs in well under a second.
+Evently uses **Swift Testing** (`@Test`, `#expect`, `#require`) with protocol-based fakes and an in-memory `ModelContainer`. The suite has **136 tests across 23 suites** (Phase 9A) and runs in under a second.
 
 ## Running the tests
 
@@ -15,8 +15,8 @@ xcodebuild -project Evently.xcodeproj -scheme Evently \
 
 | Area | Suites |
 |---|---|
-| Persistence stores | `EventStore`, `TicketStore`, `RecentSearchStore`, `ScheduleStore`, `DemoDataSeeder` |
-| Mapping & services | `Mappers`, `Fake services` |
+| Persistence stores | `EventStore`, `TicketStore`, `RecentSearchStore`, `ScheduleStore` |
+| Mapping & API (9A) | `Mappers`, `API contract` (recorded responses), `Evently API client` (requests, errors, 429, single-flight refresh), `Server-backed data` (cache rules, idempotent booking, login/logout) |
 | Repositories | `Repositories`, `ReminderRepository` |
 | Filtering | `EventFilters` |
 | View models | `DiscoverViewModel`, `EventDetailViewModel`, `SearchViewModel`, `SavedViewModel`, `RSVPViewModel`, `TicketsViewModel`, `ScheduleViewModel`, `ProfileViewModel`, `OrganizerViewModel`, `SettingsViewModel` |
@@ -35,7 +35,8 @@ Coverage includes RSVP validation, save/unsave, ticket generation and upcoming/p
 
 ## Fakes
 
-- `FakeEventService` / `FakeOrganizerService` / `FakeScheduleService` — JSON-backed, zero-delay, with an error toggle.
+- **Phase 9A:** `StubServer` (`EventlyTests/Support/StubServer.swift`) — a fake Evently API over `URLProtocol`, one per test (its id travels in a header, so tests run in parallel). `RecordedEvently.server()` answers every endpoint with JSON recorded from the real API (`EventlyTests/Fixtures`, 2026-11-26); a test overrides one route for errors, delays or offline. `TestSupport.makeEnvironment(server:)` wires the whole app against it.
+- (Before 9A: `FakeEventService` / `FakeOrganizerService` / `FakeScheduleService`, now removed.)
 - `FakeNotificationScheduler` — records scheduled reminders, confirmations, and daily-summary state.
 - `FakeBackgroundTaskCoordinator` — records registration and scheduling calls.
 

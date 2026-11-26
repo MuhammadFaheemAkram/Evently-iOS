@@ -68,8 +68,8 @@ struct RefreshEventDetailUseCase {
 @MainActor
 struct SaveEventUseCase {
     let repository: any SavedEventRepository
-    func callAsFunction(eventId: String) throws {
-        try repository.setSaved(true, eventId: eventId)
+    func callAsFunction(eventId: String) async throws {
+        try await repository.setSaved(true, eventId: eventId)
     }
 }
 
@@ -77,7 +77,7 @@ struct SaveEventUseCase {
 @MainActor
 struct UnsaveEventUseCase {
     let repository: any SavedEventRepository
-    func callAsFunction(eventId: String) throws {
-        try repository.setSaved(false, eventId: eventId)
+    func callAsFunction(eventId: String) async throws {
+        try await repository.setSaved(false, eventId: eventId)
     }
 }

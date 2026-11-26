@@ -42,6 +42,11 @@ final class TicketStore {
         context.insert(ticket)
     }
 
+    /// Phase 9A: a refresh replaces every cached ticket with the server's.
+    func deleteAll() throws {
+        try context.delete(model: TicketEntity.self)
+    }
+
     func deleteTickets(forEvent eventId: String) throws {
         for ticket in try tickets(forEvent: eventId) {
             context.delete(ticket)

@@ -53,12 +53,12 @@ final class OrganizerViewModel {
         state.isLoading = false
     }
 
-    func toggleSave(_ event: Event) {
+    func toggleSave(_ event: Event) async {
         do {
             if event.isSaved {
-                try unsaveEvent(eventId: event.id)
+                try await unsaveEvent(eventId: event.id)
             } else {
-                try saveEvent(eventId: event.id)
+                try await saveEvent(eventId: event.id)
             }
             state.events = (try? observeEvents(organizerId: organizerId)) ?? []
         } catch {

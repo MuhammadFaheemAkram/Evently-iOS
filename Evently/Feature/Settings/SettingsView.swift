@@ -12,8 +12,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var viewModel: SettingsViewModel?
-    @State private var showClearCacheConfirm = false
-    @State private var showResetConfirm = false
+    @State private var showLogoutConfirm = false
 
     var body: some View {
         Group {
@@ -29,7 +28,7 @@ struct SettingsView: View {
             if viewModel == nil {
                 viewModel = SettingsViewModel(
                     settingsRepository: environment.settingsRepository,
-                    demoDataRepository: environment.demoDataRepository,
+                    authRepository: environment.authRepository,
                     reminderRepository: environment.reminderRepository
                 )
             }
@@ -73,33 +72,29 @@ struct SettingsView: View {
                 .textInputAutocapitalization(.words)
             }
 
-            Section("Data") {
-                Button("Clear cache") { showClearCacheConfirm = true }
-                Button("Reset demo data", role: .destructive) { showResetConfirm = true }
+            Section("Account") {
+                Button(role: .destructive) {
+                    showLogoutConfirm = true
+                } label: {
+                    Label("Log Out", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+                .disabled(viewModel.isLoggingOut)
             }
 
             Section("About") {
                 LabeledContent("App", value: "Evently")
                 LabeledContent("Version", value: viewModel.appVersion)
+                LabeledContent("Server", value: APIConfiguration.baseURL.host() ?? "")
             }
         }
         .confirmationDialog(
-            "Clear cached data?",
-            isPresented: $showClearCacheConfirm,
+            "Log out of Evently?",
+            isPresented: $showLogoutConfirm,
             titleVisibility: .visible
         ) {
-            Button("Clear cache", role: .destructive) { viewModel.clearCache() }
+            Button("Log Out", role: .destructive) { Task { await viewModel.logOut() } }
         } message: {
-            Text("Removes recent searches and cached agendas. Your saved events and tickets are kept.")
-        }
-        .confirmationDialog(
-            "Reset demo data?",
-            isPresented: $showResetConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("Reset everything", role: .destructive) { viewModel.resetDemoData() }
-        } message: {
-            Text("Wipes all local data and restores the original demo events, tickets, and profile.")
+            Text("Your tickets and saved events stay on the server. This device's copy is removed.")
         }
         .alert(
             "Done",

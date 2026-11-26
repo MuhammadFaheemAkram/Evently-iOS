@@ -11,7 +11,8 @@ import Foundation
 @MainActor
 struct ObserveProfileUseCase {
     let repository: any ProfileRepository
-    func callAsFunction() throws -> UserProfile {
+    /// nil until `GET /auth/me` has been cached (Phase 9A).
+    func callAsFunction() throws -> UserProfile? {
         try repository.profile()
     }
 }
@@ -20,7 +21,7 @@ struct ObserveProfileUseCase {
 @MainActor
 struct UpdateProfileUseCase {
     let repository: any ProfileRepository
-    func callAsFunction(_ profile: UserProfile) throws {
-        try repository.updateProfile(profile)
+    func callAsFunction(_ profile: UserProfile) async throws {
+        try await repository.updateProfile(profile)
     }
 }

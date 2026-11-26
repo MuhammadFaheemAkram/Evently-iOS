@@ -4,7 +4,7 @@ Evently keeps **four representations** of each concept, connected by mappers, so
 
 | Layer | Type suffix | Example | Purpose |
 |---|---|---|---|
-| Wire (network) | `…DTO` | `EventDTO` | Decoded from bundled JSON; `Codable`. |
+| Wire (network) | `…DTO` | `EventSummaryDTO`, `EventDetailDTO`, `TicketDTO` | The Evently API's JSON (Phase 9A); money as strings, enums as strings with fallbacks. |
 | Persistence | `…Entity` | `EventEntity` | SwiftData `@Model`; the offline source of truth. |
 | Domain | *(none)* | `Event` | Plain `Sendable` value type used by features. |
 | UI | *(view models)* | `TicketItem` | Only where a screen needs a derived shape. |
@@ -46,9 +46,16 @@ Defined in `Domain/Model/`, all `Sendable` value types:
 
 Thin `@MainActor` CRUD wrappers over the container's `mainContext` (in `Core/Persistence/Store/`): `EventStore`, `TicketStore`, `ScheduleStore`, `RecentSearchStore`, `ProfileStore`, `MaintenanceStore`. Stores return **entities**; repositories map them to **domain** models.
 
-## Seed data
+## Where the data comes from (Phase 9A)
 
-Bundled JSON in `Core/Networking/Resources/` (`events.json`, `organizers.json`, `schedule.json`) is decoded with an ISO-8601 date strategy. `DemoDataSeeder` populates the store on first launch (idempotent); `AppEnvironment.bootstrap()` runs it. The same JSON backs the fake services, which simulate latency with `Task.sleep` and expose an error toggle (`shouldThrowError`, off by default).
+The bundled JSON and `DemoDataSeeder` are gone (they remain on `main`). After login the app downloads from the Evently API into SwiftData. New in 9A, all with defaults so an existing store migrates by itself:
+
+| Entity | New fields |
+|---|---|
+| `EventEntity` | `seatsLeft`, `address`, `ticketOptions: [TicketOption]` (a Codable composite attribute), `hasDetails` |
+| `TicketEntity` | `statusRaw`, `eventTitle`, `eventStart`, `eventEnd`, `eventIsOnline`, `eventVenue`, `eventCity`, `isEventCancelled` |
+
+The store is wiped at logout and at every login.
 
 ## Persistence choices
 

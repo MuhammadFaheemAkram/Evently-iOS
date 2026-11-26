@@ -17,9 +17,3 @@ protocol SettingsRepository {
 }
 
 /// Maintenance actions exposed on the Settings screen.
-protocol DemoDataRepository {
-    /// Clear transient cache (recent searches, schedule sessions).
-    func clearCache() throws
-    /// Wipe everything and re-seed the bundled demo data.
-    func resetDemoData() throws
-}

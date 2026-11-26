@@ -31,10 +31,11 @@ struct TicketsState: Equatable {
     var errorMessage: String?
 
     /// Upcoming = event in the future (or unknown date); past = event already started.
+    /// Phase 9A: the ticket carries its event's times, so the split no
+    /// longer depends on the event being cached. Upcoming: not ended yet.
     func items(for tab: TicketTab, now: Date) -> [TicketItem] {
         items.filter { item in
-            guard let start = item.event?.startTime else { return tab == .upcoming }
-            return tab == .upcoming ? start >= now : start < now
+            tab == .upcoming ? item.ticket.eventEnd >= now : item.ticket.eventEnd < now
         }
     }
 }
@@ -46,6 +47,7 @@ struct TicketsState: Equatable {
 final class TicketsViewModel {
     private(set) var state = TicketsState()
 
+    private let ticketRepository: any TicketRepository
     private let observeTickets: ObserveTicketsUseCase
     private let getEventDetail: GetEventDetailUseCase
     private let cancelRsvp: CancelRsvpUseCase
@@ -57,13 +59,26 @@ final class TicketsViewModel {
         rsvpRepository: any RsvpRepository,
         clock: any Clock
     ) {
+        self.ticketRepository = ticketRepository
         self.observeTickets = ObserveTicketsUseCase(repository: ticketRepository)
         self.getEventDetail = GetEventDetailUseCase(repository: eventRepository)
         self.cancelRsvp = CancelRsvpUseCase(repository: rsvpRepository)
         self.now = { clock.now }
     }
 
-    func onAppear() {
+    /// The cached tickets at once, then the server's (Phase 9A). Offline,
+    /// the cached ones stay.
+    func onAppear() async {
+        reload()
+        do {
+            try await ticketRepository.refreshTickets()
+            state.errorMessage = nil
+        } catch is CancellationError {
+        } catch {
+            if state.items.isEmpty {
+                state.errorMessage = (error as? AppError)?.errorDescription ?? error.localizedDescription
+            }
+        }
         reload()
     }
 
@@ -73,7 +88,7 @@ final class TicketsViewModel {
 
     func cancel(_ item: TicketItem) async {
         do {
-            try await cancelRsvp(eventId: item.ticket.eventId)
+            try await cancelRsvp(ticketId: item.ticket.id)
             reload()
         } catch {
             state.errorMessage = (error as? AppError)?.errorDescription ?? "Couldn't cancel this RSVP."
@@ -86,8 +101,11 @@ final class TicketsViewModel {
 
     private func reload() {
         let tickets = (try? observeTickets()) ?? []
-        state.items = tickets.map { ticket in
-            TicketItem(ticket: ticket, event: try? getEventDetail(id: ticket.eventId))
-        }
+        state.items = tickets
+            .sorted { $0.eventStart < $1.eventStart }
+            .map { ticket in
+                // The cached event only adds the banner image now.
+                TicketItem(ticket: ticket, event: try? getEventDetail(id: ticket.eventId))
+            }
     }
 }

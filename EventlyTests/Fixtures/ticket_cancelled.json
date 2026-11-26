@@ -1,0 +1,29 @@
+{
+    "id": "05935038-3954-422f-b480-edc7b7455e91",
+    "code": "ken3gcLn6WHjx-McoqPtaw",
+    "status": "CANCELLED",
+    "attendeeNote": null,
+    "createdAt": "2026-11-24T20:59:50.739074Z",
+    "cancelledAt": "2026-11-24T20:59:57.428230Z",
+    "checkedInAt": null,
+    "event": {
+        "id": "3c892475-5d80-4b6c-9210-ba7abbd0fd65",
+        "title": "Android Builders Connect",
+        "status": "PUBLISHED",
+        "startsAt": "2026-11-25T18:00:00Z",
+        "endsAt": "2026-11-25T21:00:00Z",
+        "locationType": "OFFLINE",
+        "venueName": "Innovation Hub",
+        "address": "88 Market Street",
+        "city": "San Francisco",
+        "organizerName": "Mobile Craft Guild",
+        "cancellationReason": null
+    },
+    "ticketType": {
+        "id": "b9cbf7e1-733b-44a7-852f-e78c2c041550",
+        "kind": "FREE",
+        "price": "0.00",
+        "currency": "USD"
+    },
+    "meetingUrl": null
+}

@@ -31,7 +31,7 @@ struct TicketsView: View {
                     clock: environment.clock
                 )
             }
-            viewModel?.onAppear()
+            await viewModel?.onAppear()
         }
     }
 }
@@ -69,7 +69,8 @@ private struct TicketsContent: View {
                             TicketCard(
                                 ticket: item.ticket,
                                 event: item.event,
-                                onCancel: { Task { await viewModel.cancel(item) } },
+                                // Only a valid ticket can be cancelled (Phase 9A).
+                                onCancel: item.ticket.isActive ? { Task { await viewModel.cancel(item) } } : nil,
                                 onOpenEvent: { router.push(.eventDetail(eventId: item.ticket.eventId)) }
                             )
                         }

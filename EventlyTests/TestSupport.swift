@@ -11,8 +11,8 @@ import SwiftData
 
 /// Shared helpers for building isolated, in-memory test fixtures.
 ///
-/// Every test gets its own in-memory `ModelContainer`, so suites never share
-/// state, and the fake services run with zero artificial delay for speed.
+/// Every test gets its own in-memory `ModelContainer` and its own fake API
+/// (`StubServer`), so tests never share state and never touch the network.
 @MainActor
 enum TestSupport {
     /// A fixed reference date used by tests that depend on "now".
@@ -38,46 +38,47 @@ enum TestSupport {
         return SettingsStore(defaults: UserDefaults(suiteName: suite) ?? .standard)
     }
 
-    /// A fully-wired environment on an in-memory store with instant fakes.
-    /// Not seeded — refresh a repository explicitly in the test.
-    ///
-    /// The container is retained here so callers that keep only the view model
-    /// (not the environment) don't have it deallocate out from under them.
-    static func makeEnvironment() -> AppEnvironment {
+    /// Fake servers stay alive as long as the test process (their
+    /// `URLSession` keeps its configuration, but the server object must live).
+    private static var retainedServers: [StubServer] = []
+
+    /// A fully-wired environment on an in-memory store, logged in, talking to
+    /// a FAKE Evently API (Phase 9A). By default the fake answers with JSON
+    /// recorded from the real server (`RecordedEvently`); pass your own for
+    /// errors or delays. Not refreshed: call a repository in the test.
+    static func makeEnvironment(server: StubServer = RecordedEvently.server()) -> AppEnvironment {
         let container = ModelContainerFactory.makeInMemory()
         retainedContainers.append(container)
+        retainedServers.append(server)
         return AppEnvironment(
             modelContainer: container,
+            authSession: AuthSession(store: InMemoryTokenStore(AuthTokens(accessToken: "access-1", refreshToken: "refresh-1"))),
+            urlSession: server.session,
             clock: FixedClock(now: referenceDate),
             settings: makeSettingsStore(),
             notificationScheduler: FakeNotificationScheduler(),
-            backgroundCoordinator: FakeBackgroundTaskCoordinator(),
-            eventService: FakeEventService(artificialDelay: .zero),
-            organizerService: FakeOrganizerService(artificialDelay: .zero),
-            scheduleService: FakeScheduleService(artificialDelay: .zero)
+            backgroundCoordinator: FakeBackgroundTaskCoordinator()
         )
     }
 
-    /// Environment with a custom event service (e.g. a failing one), container
-    /// retained for the process lifetime.
-    static func makeEnvironment(eventService: any EventService) -> AppEnvironment {
-        let container = ModelContainerFactory.makeInMemory()
-        retainedContainers.append(container)
-        return AppEnvironment(
-            modelContainer: container,
-            clock: FixedClock(now: referenceDate),
-            settings: makeSettingsStore(),
-            notificationScheduler: FakeNotificationScheduler(),
-            backgroundCoordinator: FakeBackgroundTaskCoordinator(),
-            eventService: eventService,
-            organizerService: FakeOrganizerService(artificialDelay: .zero),
-            scheduleService: FakeScheduleService(artificialDelay: .zero)
-        )
+    /// A server that can't be reached (no connection).
+    static func offlineServer() -> StubServer {
+        StubServer { _, _, _ in .offline }
     }
 
     /// The fake scheduler injected into `makeEnvironment()`, for assertions.
     static func scheduler(of environment: AppEnvironment) -> FakeNotificationScheduler {
         environment.notificationScheduler as! FakeNotificationScheduler
+    }
+
+    /// The environment's own SwiftData stores, to put a row straight into the
+    /// cache (no server round trip) or to look at what was cached.
+    static func eventStore(of environment: AppEnvironment) -> EventStore {
+        EventStore(context: environment.modelContainer.mainContext)
+    }
+
+    static func ticketStore(of environment: AppEnvironment) -> TicketStore {
+        TicketStore(context: environment.modelContainer.mainContext)
     }
 
     /// Build a sample event entity for store-level tests.
@@ -104,5 +105,16 @@ enum TestSupport {
             isSaved: isSaved,
             isRsvped: isRsvped
         )
+    }
+}
+
+/// The error `body` threw, or nil. Lets a test start several failing calls
+/// with `async let` and compare their errors afterwards.
+func failure(_ body: () async throws -> Void) async -> Error? {
+    do {
+        try await body()
+        return nil
+    } catch {
+        return error
     }
 }

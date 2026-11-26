@@ -90,7 +90,7 @@ private struct ScheduleContent: View {
             LazyVStack(spacing: Theme.Spacing.md) {
                 ForEach(viewModel.state.visibleSessions()) { session in
                     ScheduleSessionCard(session: session) {
-                        viewModel.toggleBookmark(session)
+                        Task { await viewModel.toggleBookmark(session) }
                     }
                 }
             }

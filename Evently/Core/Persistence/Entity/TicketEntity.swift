@@ -17,6 +17,15 @@ final class TicketEntity {
     var ticketTypeRaw: String
     var qrCodeText: String
     var createdAt: Date
+    // Phase 9A: the ticket's state and a copy of its event.
+    var statusRaw: String = "registered"
+    var eventTitle: String = ""
+    var eventStart: Date = Date.distantPast
+    var eventEnd: Date = Date.distantPast
+    var eventIsOnline: Bool = false
+    var eventVenue: String? = nil
+    var eventCity: String? = nil
+    var isEventCancelled: Bool = false
 
     init(
         id: String,

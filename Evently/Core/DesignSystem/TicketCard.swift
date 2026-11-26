@@ -28,7 +28,7 @@ struct TicketCard: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                     labeled("Attendee", ticket.userName)
                     Badge(text: ticket.ticketType.displayName, systemImage: ticket.ticketType.iconSystemName, tint: Theme.Colors.accent, filled: true)
-                    labeled("Ticket", String(ticket.id.prefix(8)).uppercased())
+                    labeled("Ticket", String(ticket.qrCodeText.prefix(8)).uppercased())
                 }
                 Spacer(minLength: 0)
                 QRCodeView(text: ticket.qrCodeText, size: 96)
@@ -51,17 +51,25 @@ struct TicketCard: View {
                     .frame(width: 56, height: 56)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
             }
+            // Phase 9A: title, time and place come from the TICKET (the server
+            // sends its event with it), so they show even if the event isn't cached.
             VStack(alignment: .leading, spacing: 2) {
-                Text(event?.title ?? "Event")
+                Text(ticket.eventTitle.isEmpty ? (event?.title ?? "Event") : ticket.eventTitle)
                     .font(.headline)
                     .lineLimit(2)
-                if let event {
-                    Label(RelativeTime.dayAndTime(event.startTime), systemImage: "calendar")
-                        .font(.caption)
-                        .foregroundStyle(Theme.Colors.secondaryText)
-                    Label(event.location.displayLabel, systemImage: event.location.isOnline ? "wifi" : "mappin.and.ellipse")
-                        .font(.caption)
-                        .foregroundStyle(Theme.Colors.secondaryText)
+                Label(RelativeTime.dayAndTime(ticket.eventStart), systemImage: "calendar")
+                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.secondaryText)
+                Label(ticket.eventLocation.displayLabel, systemImage: ticket.eventLocation.isOnline ? "wifi" : "mappin.and.ellipse")
+                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.secondaryText)
+                if !ticket.isActive {
+                    Badge(
+                        text: ticket.isEventCancelled ? "Event cancelled" : ticket.status.displayName,
+                        systemImage: "xmark.circle",
+                        tint: Theme.Colors.destructive,
+                        filled: false
+                    )
                 }
             }
             Spacer(minLength: 0)
@@ -81,7 +89,7 @@ struct TicketCard: View {
 }
 
 /// A horizontal line shape, used with a dashed stroke for the ticket divider.
-private struct DashedLine: Shape {
+nonisolated private struct DashedLine: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: 0, y: rect.midY))

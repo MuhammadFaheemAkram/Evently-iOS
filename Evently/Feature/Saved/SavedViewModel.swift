@@ -35,9 +35,9 @@ final class SavedViewModel {
         reload()
     }
 
-    func remove(_ event: Event) {
+    func remove(_ event: Event) async {
         do {
-            try unsaveEvent(eventId: event.id)
+            try await unsaveEvent(eventId: event.id)
             reload()
         } catch {
             state.errorMessage = (error as? AppError)?.errorDescription ?? "Couldn't remove this event."

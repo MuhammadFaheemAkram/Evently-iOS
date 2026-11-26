@@ -39,6 +39,31 @@ each lives in the codebase. Per-phase detail is in the `PHASE_*_SUMMARY.md` file
 - **`@AppStorage`-style persistence** wrapped in an observable store — `Core/Storage/SettingsStore.swift`.
 - **`Codable`** with an ISO-8601 date strategy for bundled JSON — `Core/Networking/`.
 
+## The real API (Phase 9A)
+
+The Android Evently app's 8A was the specification, and the networking/auth
+layer came from SpendWise iOS 8A.
+
+| Job | iOS (this app) | Android Evently |
+|---|---|---|
+| HTTP | `URLSession` async/await (`APIClient`, `EventlyAPI`) | Retrofit + OkHttp |
+| Token + refresh | `APIClient` (one shared refresh `Task`) | `AuthInterceptor` + synchronized `TokenAuthenticator` |
+| Tokens at rest | Keychain | DataStore + Keystore AES/GCM |
+| Cache | SwiftData | Room |
+| Summary vs detail | `EventUpsert` | `EventDao.upsertSummaries` |
+| Booking retries | `Idempotency-Key` header, key kept per attempt | the same |
+| Fake server in tests | `StubServer` (`URLProtocol`) | MockWebServer |
+
+- **Codable values inside a `@Model`** — `EventEntity.ticketOptions:
+  [TicketOption]` is stored as one composite attribute: no extra table for
+  data that's always replaced together.
+- **Idempotency** — the server remembers the answer per key; the client
+  must send the SAME key on a retry and a NEW key for a different request.
+- **Pattern-matching errors** — `catch AppError.server(_, _, 404)` handles
+  one status and lets the rest propagate.
+- **`async let` needs `Sendable`** — a protocol-typed value crossing into a
+  child task must be `Sendable`; `@MainActor` classes already are.
+
 ## Testing (Swift Testing)
 - `@Test`, `#expect`, `#require`, `@Suite(.serialized)`; protocol fakes + in-memory store + `FixedClock`.
 - Deterministic, sub-second suite of 90 tests; see [`TESTING.md`](TESTING.md) for conventions and gotchas.

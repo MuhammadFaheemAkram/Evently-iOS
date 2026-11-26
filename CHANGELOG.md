@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 a phased, conventional-commit history.
 
+## [Unreleased] — Phase 9A (branch `feature/api-binding`)
+
+### Added
+
+- The Evently API: `APIClient` (token, single-flight refresh, 429 `Retry-After`),
+  `EventlyAPI`, DTOs; tokens in the Keychain; login / sign-up screen and a
+  session gate; Log Out in Settings.
+- Server-backed events (featured + upcoming in parallel), event detail with
+  real ticket types and seats left, search, saved events, schedule bookmarks,
+  RSVP with an Idempotency-Key, tickets with their event and status, cancel by
+  ticket id, organizers, the profile.
+- `NSAllowsLocalNetworking`.
+- 46 tests, a fake server and recorded API responses.
+
+### Removed
+
+- The fake services, bundled demo JSON, demo seeding, "Clear cache" and
+  "Reset demo data".
+
 ## [1.0.0] — 2026-08-05
 
 First complete release: all ten screens, offline-first data, notifications,

@@ -126,7 +126,7 @@ private struct SearchContent: View {
                     EventCard(
                         event: event,
                         onOpen: { router.push(.eventDetail(eventId: event.id)) },
-                        onToggleSave: { viewModel.toggleSave(event) }
+                        onToggleSave: { Task { await viewModel.toggleSave(event) } }
                     )
                 }
             }

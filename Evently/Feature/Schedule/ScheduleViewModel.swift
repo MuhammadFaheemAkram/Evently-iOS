@@ -66,9 +66,9 @@ final class ScheduleViewModel {
         state.selectedDay = day
     }
 
-    func toggleBookmark(_ session: ScheduleSession) {
+    func toggleBookmark(_ session: ScheduleSession) async {
         do {
-            try bookmarkSession(sessionId: session.id, isBookmarked: !session.isBookmarked)
+            try await bookmarkSession(sessionId: session.id, isBookmarked: !session.isBookmarked)
             reload()
         } catch {
             state.errorMessage = (error as? AppError)?.errorDescription ?? "Couldn't update the bookmark."

@@ -2,13 +2,12 @@
 //  ScheduleSessionMapper.swift
 //  Evently
 //
-//  Created by BitFuse on 05/08/2026.
+//  Created by BitFuse on 30/07/2026.
 //
 
 import Foundation
 
-/// Translates between the session's wire (`ScheduleSessionDTO`), persistence
-/// (`ScheduleSessionEntity`), and domain (`ScheduleSession`) representations.
+/// `ScheduleSessionEntity` ↔ `ScheduleSession`, and the API's sessions (Phase 9A).
 enum ScheduleSessionMapper {
     static func domain(from entity: ScheduleSessionEntity) -> ScheduleSession {
         ScheduleSession(
@@ -22,13 +21,13 @@ enum ScheduleSessionMapper {
         )
     }
 
-    /// Copy DTO fields onto an entity, preserving the per-user `isBookmarked`
-    /// flag which the API does not own.
-    static func apply(_ dto: ScheduleSessionDTO, to entity: ScheduleSessionEntity) {
-        entity.eventId = dto.eventId
+    /// The bookmark comes from the server too (it's the user's, on any phone).
+    static func apply(_ dto: ScheduleSessionDTO, eventId: String, to entity: ScheduleSessionEntity) throws {
+        entity.eventId = eventId
         entity.title = dto.title
-        entity.speakerName = dto.speakerName
-        entity.startTime = dto.startTime
-        entity.endTime = dto.endTime
+        entity.speakerName = dto.speakerName ?? ""
+        entity.startTime = try APIFormat.date(dto.startsAt)
+        entity.endTime = try APIFormat.date(dto.endsAt)
+        entity.isBookmarked = dto.isBookmarked ?? false
     }
 }

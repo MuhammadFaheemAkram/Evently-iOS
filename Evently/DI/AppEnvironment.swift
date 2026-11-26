@@ -23,6 +23,11 @@ final class AppEnvironment {
     let modelContainer: ModelContainer
     let settings: SettingsStore
 
+    // Phase 9A: the Evently API and who is logged in.
+    let authSession: AuthSession
+    let api: EventlyAPI
+    let authRepository: AuthRepository
+
     // Repositories (protocol-typed so callers stay decoupled from Data/)
     let eventRepository: any EventRepository
     let savedEventRepository: any SavedEventRepository
@@ -33,32 +38,36 @@ final class AppEnvironment {
     let organizerRepository: any OrganizerRepository
     let profileRepository: any ProfileRepository
     let settingsRepository: any SettingsRepository
-    let demoDataRepository: any DemoDataRepository
     let reminderRepository: any ReminderRepository
 
     // Side-effect coordinators (behind protocols)
     let notificationScheduler: any NotificationScheduler
     let backgroundCoordinator: any BackgroundTaskCoordinator
 
-    private let seeder: DemoDataSeeder
-    private var didBootstrap = false
+    private let refreshAccountData: RefreshAccountDataUseCase
 
+    /// - Parameters:
+    ///   - authSession: Keychain-backed in the app; in-memory in tests/previews.
+    ///   - urlSession: `.shared` in the app; a fake server in tests.
     init(
         modelContainer: ModelContainer,
+        authSession: AuthSession,
+        urlSession: URLSession = .shared,
         router: Router = Router(),
         clock: any Clock = SystemClock(),
         settings: SettingsStore = SettingsStore(),
         notificationScheduler: any NotificationScheduler = UNNotificationScheduler(),
-        backgroundCoordinator: (any BackgroundTaskCoordinator)? = nil,
-        eventService: any EventService = FakeEventService(),
-        organizerService: any OrganizerService = FakeOrganizerService(),
-        scheduleService: any ScheduleService = FakeScheduleService()
+        backgroundCoordinator: (any BackgroundTaskCoordinator)? = nil
     ) {
         self.router = router
         self.clock = clock
         self.modelContainer = modelContainer
         self.settings = settings
         self.notificationScheduler = notificationScheduler
+        self.authSession = authSession
+
+        let api = EventlyAPI(client: APIClient(session: urlSession, authSession: authSession))
+        self.api = api
 
         // All stores share the container's main context (main-actor bound).
         let context = modelContainer.mainContext
@@ -69,47 +78,55 @@ final class AppEnvironment {
         let profileStore = ProfileStore(context: context)
         let maintenanceStore = MaintenanceStore(context: context)
 
-        let seeder = DemoDataSeeder(
-            eventStore: eventStore,
-            scheduleStore: scheduleStore,
-            profileStore: profileStore
+        self.authRepository = AuthRepository(
+            api: api,
+            session: authSession,
+            maintenanceStore: maintenanceStore,
+            notificationScheduler: notificationScheduler
         )
-        self.seeder = seeder
 
         // Concrete locals (each a `@MainActor`, hence `Sendable`, class) so the
         // background work closures can capture just what they need — not `self`,
         // which isn't fully initialized yet.
-        let eventRepository = EventRepositoryLive(service: eventService, store: eventStore)
-        let savedEventRepository = SavedEventRepositoryLive(store: eventStore)
+        let eventRepository = EventRepositoryLive(api: api, store: eventStore)
+        let savedEventRepository = SavedEventRepositoryLive(api: api, store: eventStore)
+        let profileRepository = ProfileRepositoryLive(api: api, store: profileStore)
+        let ticketRepository = TicketRepositoryLive(api: api, store: ticketStore, profileStore: profileStore)
         let reminderRepository = ReminderRepositoryLive(
             scheduler: notificationScheduler,
             settings: settings,
             clock: clock
         )
-
         self.eventRepository = eventRepository
         self.savedEventRepository = savedEventRepository
         self.searchRepository = SearchRepositoryLive(
-            service: eventService,
+            api: api,
             store: eventStore,
             recentSearchStore: recentSearchStore,
             clock: clock
         )
         self.rsvpRepository = RsvpRepositoryLive(
-            service: eventService,
+            api: api,
             eventStore: eventStore,
-            ticketStore: ticketStore
+            ticketStore: ticketStore,
+            profileStore: profileStore
         )
-        self.ticketRepository = TicketRepositoryLive(store: ticketStore)
-        self.scheduleRepository = ScheduleRepositoryLive(service: scheduleService, store: scheduleStore)
-        self.organizerRepository = OrganizerRepositoryLive(service: organizerService, store: eventStore)
-        self.profileRepository = ProfileRepositoryLive(store: profileStore)
+        self.ticketRepository = ticketRepository
+        self.scheduleRepository = ScheduleRepositoryLive(api: api, store: scheduleStore)
+        self.organizerRepository = OrganizerRepositoryLive(api: api, store: eventStore)
+        self.profileRepository = profileRepository
         self.settingsRepository = SettingsRepositoryLive(store: settings)
-        self.demoDataRepository = DemoDataRepositoryLive(maintenanceStore: maintenanceStore, seeder: seeder)
         self.reminderRepository = reminderRepository
+        self.refreshAccountData = RefreshAccountDataUseCase(
+            profile: profileRepository,
+            saved: savedEventRepository,
+            tickets: ticketRepository
+        )
 
         self.backgroundCoordinator = backgroundCoordinator ?? BGTaskCoordinator(
             eventSync: {
+                // Logged out: nothing to sync (the requests would only fail).
+                guard await authSession.isLoggedIn else { return }
                 await Self.performEventSync(eventRepository: eventRepository)
             },
             reminderRefresh: {
@@ -120,6 +137,13 @@ final class AppEnvironment {
                 )
             }
         )
+    }
+
+    /// Phase 9A: the profile, saved events and tickets from the server.
+    /// Called when the app opens logged in (incl. right after login); Discover
+    /// refreshes the events itself.
+    func refreshFromServer() async throws {
+        try await refreshAccountData()
     }
 
     /// Background event sync: pull the latest events into the store.
@@ -165,33 +189,24 @@ final class AppEnvironment {
     /// The environment the host app should launch with: the live on-disk store
     /// normally, or a throwaway in-memory one while unit tests are hosting.
     static func bootstrapEnvironment() -> AppEnvironment {
-        isRunningTests
-            ? AppEnvironment(modelContainer: ModelContainerFactory.makeInMemory())
-            : .live()
+        isRunningTests ? preview() : .live()
     }
 
-    /// Production assembly: on-disk store.
+    /// Production assembly: on-disk store, tokens in the Keychain.
     static func live() -> AppEnvironment {
-        AppEnvironment(modelContainer: ModelContainerFactory.makePersistent())
+        AppEnvironment(
+            modelContainer: ModelContainerFactory.makePersistent(),
+            authSession: AuthSession(store: KeychainTokenStore())
+        )
     }
 
-    /// Preview/test assembly: in-memory store, pre-seeded with demo data.
+    /// Previews: an in-memory store, "logged in" so they show the app rather
+    /// than the login screen. Phase 9A: there's no bundled demo data any more,
+    /// so lists start empty and network calls fail (no server in a preview).
     static func preview() -> AppEnvironment {
-        let environment = AppEnvironment(modelContainer: ModelContainerFactory.makeInMemory())
-        try? environment.seeder.seedIfNeeded()
-        return environment
-    }
-
-    /// One-time app startup work: seed demo data if the store is empty. Safe to
-    /// call more than once.
-    func bootstrap() async {
-        guard !didBootstrap else { return }
-        didBootstrap = true
-        do {
-            try seeder.seedIfNeeded()
-        } catch {
-            // Non-fatal: features surface their own error states; the app still runs.
-            print("Evently: demo data seeding failed — \(error)")
-        }
+        AppEnvironment(
+            modelContainer: ModelContainerFactory.makeInMemory(),
+            authSession: AuthSession(store: InMemoryTokenStore(AuthTokens(accessToken: "preview", refreshToken: "preview")))
+        )
     }
 }

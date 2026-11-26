@@ -26,6 +26,13 @@ struct Event: Identifiable, Sendable, Equatable, Hashable {
     var isSaved: Bool
     var isRsvped: Bool
     let priceType: PriceType
+    // Phase 9A: from the server.
+    let isFeatured: Bool
+    let seatsLeft: Int
+    /// Only after the detail was loaded (`GET /events/{id}`); lists have none.
+    let address: String?
+    /// The ticket types on sale; empty until the detail was loaded.
+    let ticketOptions: [TicketOption]
 
     init(
         id: String,
@@ -40,7 +47,11 @@ struct Event: Identifiable, Sendable, Equatable, Hashable {
         attendeeCount: Int = 0,
         isSaved: Bool = false,
         isRsvped: Bool = false,
-        priceType: PriceType = .free
+        priceType: PriceType = .free,
+        isFeatured: Bool = false,
+        seatsLeft: Int = 0,
+        address: String? = nil,
+        ticketOptions: [TicketOption] = []
     ) {
         self.id = id
         self.title = title
@@ -55,6 +66,10 @@ struct Event: Identifiable, Sendable, Equatable, Hashable {
         self.isSaved = isSaved
         self.isRsvped = isRsvped
         self.priceType = priceType
+        self.isFeatured = isFeatured
+        self.seatsLeft = seatsLeft
+        self.address = address
+        self.ticketOptions = ticketOptions
     }
 
     /// True once the event's start time is in the past relative to `reference`.

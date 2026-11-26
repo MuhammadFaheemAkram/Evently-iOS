@@ -94,7 +94,7 @@ private struct EventDetailContent: View {
             .frame(maxWidth: .infinity)
             .clipped()
             .overlay(alignment: .topTrailing) {
-                SaveButton(isSaved: event.isSaved) { viewModel.toggleSave() }
+                SaveButton(isSaved: event.isSaved) { Task { await viewModel.toggleSave() } }
                     .padding(Theme.Spacing.md)
             }
     }
@@ -124,7 +124,12 @@ private struct EventDetailContent: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             factRow(icon: "calendar", text: RelativeTime.dayAndTime(event.startTime))
             factRow(icon: event.location.isOnline ? "wifi" : "mappin.and.ellipse", text: event.location.displayLabel)
+            if let address = event.address, !address.isEmpty, !event.location.isOnline {
+                factRow(icon: "map", text: address) // Phase 9A: from the detail
+            }
             factRow(icon: "person.2", text: "\(event.attendeeCount.formatted()) going")
+            // Phase 9A: the server's count, across all ticket types.
+            factRow(icon: "chair", text: event.seatsLeft > 0 ? "\(event.seatsLeft.formatted()) seats left" : "Sold out")
         }
     }
 

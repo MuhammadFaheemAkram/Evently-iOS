@@ -26,7 +26,8 @@ final class MaintenanceStore {
         try save()
     }
 
-    /// Wipe every entity — used before re-seeding demo data.
+    /// Wipe every entity. Phase 9A: at logout and at every login, so one
+    /// user's events, tickets and profile never show to the next.
     func deleteAll() throws {
         try context.delete(model: TicketEntity.self)
         try context.delete(model: ScheduleSessionEntity.self)

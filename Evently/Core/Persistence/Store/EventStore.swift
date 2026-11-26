@@ -106,6 +106,11 @@ final class EventStore {
 
     // MARK: - Persistence
 
+    /// Phase 9A: an event the server no longer lists (404, or gone from a refresh).
+    func delete(_ event: EventEntity) {
+        context.delete(event)
+    }
+
     func insert(_ event: EventEntity) {
         context.insert(event)
     }

@@ -12,8 +12,8 @@ import Foundation
 struct RsvpEventUseCase {
     let repository: any RsvpRepository
     @discardableResult
-    func callAsFunction(eventId: String, userName: String, ticketType: TicketType, note: String?) async throws -> Ticket {
-        try await repository.rsvp(eventId: eventId, userName: userName, ticketType: ticketType, note: note)
+    func callAsFunction(eventId: String, ticketOptionId: String, note: String?, idempotencyKey: String) async throws -> Ticket {
+        try await repository.rsvp(eventId: eventId, ticketOptionId: ticketOptionId, note: note, idempotencyKey: idempotencyKey)
     }
 }
 
@@ -21,7 +21,8 @@ struct RsvpEventUseCase {
 @MainActor
 struct CancelRsvpUseCase {
     let repository: any RsvpRepository
-    func callAsFunction(eventId: String) async throws {
-        try await repository.cancelRsvp(eventId: eventId)
+    /// Phase 9A: by TICKET id (an event can have a cancelled and a new ticket).
+    func callAsFunction(ticketId: String) async throws {
+        try await repository.cancelTicket(id: ticketId)
     }
 }

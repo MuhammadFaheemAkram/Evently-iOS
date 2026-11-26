@@ -13,7 +13,34 @@ import SwiftData
 /// Hosts the primary `TabView` and gives every tab its own `NavigationStack`
 /// bound to a per-tab path in the `Router`. Detail screens are pushed via the
 /// type-safe `Route` enum and are never tab roots (see `00-CONVENTIONS.md` §3).
+/// Phase 9A: the SESSION GATE. Nobody logged in → the login screen;
+/// otherwise the tabs. Logging out (or a refresh token the server refuses)
+/// flips `isLoggedIn` and the whole tab hierarchy goes.
 struct RootView: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        Group {
+            if environment.authSession.isLoggedIn {
+                TabsView()
+                    .task {
+                        // The cache is shown at once; this brings it up to date.
+                        // Offline, the cached data simply stays.
+                        try? await environment.refreshFromServer()
+                    }
+            } else {
+                LoginView()
+            }
+        }
+        .onChange(of: environment.authSession.isLoggedIn) {
+            environment.router.reset()
+        }
+        .modelContainer(environment.modelContainer)
+        .preferredColorScheme(environment.settings.theme.colorScheme)
+    }
+}
+
+private struct TabsView: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
@@ -26,9 +53,6 @@ struct RootView: View {
                     .tag(tab)
             }
         }
-        .modelContainer(environment.modelContainer)
-        .preferredColorScheme(environment.settings.theme.colorScheme)
-        .task { await environment.bootstrap() }
     }
 }
 

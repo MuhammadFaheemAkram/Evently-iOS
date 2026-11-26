@@ -1,0 +1,26 @@
+[
+    {
+        "id": "f0317345-bb7d-4499-9bf4-4d01a38ce407",
+        "title": "Welcome and check-in",
+        "speakerName": "Design Loop",
+        "startsAt": "2026-11-27T18:00:00Z",
+        "endsAt": "2026-11-27T18:30:00Z",
+        "isBookmarked": false
+    },
+    {
+        "id": "702017b6-49df-41e4-8368-b3591ade9c33",
+        "title": "Design trends in practice",
+        "speakerName": "Maya Chen",
+        "startsAt": "2026-11-27T18:45:00Z",
+        "endsAt": "2026-11-27T19:45:00Z",
+        "isBookmarked": false
+    },
+    {
+        "id": "c4efcd45-05ac-4447-930a-45e7a6ea4d38",
+        "title": "Community Q&A and next steps",
+        "speakerName": "Jordan Lee",
+        "startsAt": "2026-11-27T20:00:00Z",
+        "endsAt": "2026-11-27T20:45:00Z",
+        "isBookmarked": false
+    }
+]

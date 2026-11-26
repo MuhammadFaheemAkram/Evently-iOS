@@ -2,28 +2,36 @@
 //  EventUpsert.swift
 //  Evently
 //
-//  Created by BitFuse on 05/08/2026.
+//  Created by BitFuse on 30/07/2026.
 //
 
 import Foundation
 
-/// Shared upsert routine for writing event DTOs into the store.
-///
-/// Both the event refresh and search paths need to merge API events into
-/// SwiftData while preserving the per-user `isSaved` / `isRsvped` flags, so the
-/// logic lives here rather than being duplicated across repositories.
+/// The ONE place that writes the server's events into SwiftData (Phase 9A;
+/// Android: `EventCache`). Every list and detail goes through here, so the
+/// rules live in one spot:
+/// - a summary never blanks a loaded detail (description, address, tickets);
+/// - the organizer row is shared by all its events;
+/// - the user's flags (saved, RSVP) come from the server.
+@MainActor
 enum EventUpsert {
-    /// Upsert each DTO (and its organizer) into the store, then save.
-    @MainActor
-    static func upsert(_ dtos: [EventDTO], into store: EventStore) throws {
+    static func upsert(_ dtos: [EventSummaryDTO], into store: EventStore) throws {
         for dto in dtos {
             let organizer = try store.findOrCreateOrganizer(id: dto.organizer.id)
             OrganizerMapper.apply(dto.organizer, to: organizer)
-
             let event = try store.findOrCreateEvent(id: dto.id)
-            EventMapper.apply(dto, to: event)   // preserves isSaved / isRsvped
+            try EventMapper.apply(dto, to: event)
             event.organizer = organizer
         }
+        try store.save()
+    }
+
+    static func upsert(_ dto: EventDetailDTO, into store: EventStore) throws {
+        let organizer = try store.findOrCreateOrganizer(id: dto.organizer.id)
+        OrganizerMapper.apply(dto.organizer, to: organizer)
+        let event = try store.findOrCreateEvent(id: dto.id)
+        try EventMapper.apply(dto, to: event)
+        event.organizer = organizer
         try store.save()
     }
 }

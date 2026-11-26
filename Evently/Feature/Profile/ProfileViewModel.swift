@@ -22,6 +22,7 @@ struct ProfileState: Equatable {
 final class ProfileViewModel {
     private(set) var state = ProfileState()
 
+    private let profileRepository: any ProfileRepository
     private let observeProfile: ObserveProfileUseCase
     private let updateProfile: UpdateProfileUseCase
     private let observeTickets: ObserveTicketsUseCase
@@ -32,22 +33,32 @@ final class ProfileViewModel {
         ticketRepository: any TicketRepository,
         savedEventRepository: any SavedEventRepository
     ) {
+        self.profileRepository = profileRepository
         self.observeProfile = ObserveProfileUseCase(repository: profileRepository)
         self.updateProfile = UpdateProfileUseCase(repository: profileRepository)
         self.observeTickets = ObserveTicketsUseCase(repository: ticketRepository)
         self.observeSaved = ObserveSavedEventsUseCase(repository: savedEventRepository)
     }
 
-    func onAppear() {
+    /// The cached profile at once, then `GET /auth/me` (Phase 9A).
+    func onAppear() async {
+        reload()
+        do {
+            try await profileRepository.refreshProfile()
+        } catch {
+            if state.profile == nil {
+                state.errorMessage = (error as? AppError)?.errorDescription ?? error.localizedDescription
+            }
+        }
         reload()
     }
 
-    func save(name: String, email: String) {
+    /// Phase 9A: `PATCH /auth/me`. The email is the login: read-only on the server.
+    func save(name: String) async {
         guard var profile = state.profile else { return }
         profile.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        profile.email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try updateProfile(profile)
+            try await updateProfile(profile)
             reload()
         } catch {
             state.errorMessage = (error as? AppError)?.errorDescription ?? "Couldn't save your profile."
@@ -56,7 +67,7 @@ final class ProfileViewModel {
 
     private func reload() {
         state.profile = try? observeProfile()
-        state.rsvpCount = (try? observeTickets())?.count ?? 0
+        state.rsvpCount = (try? observeTickets())?.filter(\.isActive).count ?? 0
         state.savedCount = (try? observeSaved())?.count ?? 0
     }
 }

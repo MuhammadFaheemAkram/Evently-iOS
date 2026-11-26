@@ -2,7 +2,7 @@
 
 **Evently** is an offline-first iOS event-management app: discover, save, RSVP to, and manage events — all backed by local data with no real network required. It is built as an open-source, portfolio-quality reference app showcasing modern iOS architecture with SwiftUI, the Observation framework, SwiftData, and Swift Concurrency.
 
-> **Status:** Complete (v1.0.0). All eight phases are done — ten screens live on an offline-first data layer, driven by `@Observable` view models, with notifications and background sync behind protocols, **90 tests** passing, and full documentation + CI. See the [roadmap](docs/ROADMAP.md) and [screenshots](docs/SCREENSHOTS.md).
+> **Status:** Phases 1–8 (`main`) are the complete offline app. **Phase 9A** (branch `feature/api-binding`) connects it to the **Evently API** (async FastAPI, `~/BitFuse/Python/evently-api`), the same backend as the Android app: login, tokens in the Keychain, and events, search, saved events, schedule, RSVP with real ticket types, tickets, organizers and the profile on the server, with SwiftData as the cache. **136 tests** passing. See the [roadmap](docs/ROADMAP.md) and [PHASE_9A_SUMMARY](docs/PHASE_9A_SUMMARY.md).
 
 ---
 
@@ -22,7 +22,7 @@ Evently lets users:
 - Receive event reminders via local notifications
 - Work fully offline with cached data
 
-There is **no backend**: services are fakes backed by bundled JSON with simulated latency, and **SwiftData is the source of truth**.
+**Phase 9A:** the data comes from the Evently API; **SwiftData is the cache** (read offline, write online). On `main` there is no backend: fakes backed by bundled JSON.
 
 ---
 
@@ -105,21 +105,17 @@ A `TabView` hosts five tabs — **Discover · Search · Saved · Tickets · Prof
 2. Select the **Evently** scheme and an iOS 17+ simulator.
 3. Press **Run** (⌘R).
 
-No accounts, API keys, or network access are required — all data is local.
+**Phase 9A:** start the Evently API first (`~/BitFuse/Python/evently-api`, port 8002, with PostgreSQL running), then log in, e.g. as the demo attendee `attendee@evently.app` (password in the API's `.env`). Another server: set `EVENTLY_API_BASE_URL` in the scheme's environment (default `http://127.0.0.1:8002/api/v1/`).
 
-### Fake API / Demo Data
+### The API and the cache (Phase 9A)
 
-From Phase 2 onward, service protocols (`EventService`, `OrganizerService`, `ScheduleService`) are backed by `Fake…Service` implementations that decode bundled JSON and simulate latency with `Task.sleep`. An error toggle (`shouldThrowError`, off by default) makes error states easy to exercise. The fakes are structured so a real `URLSession` implementation could replace them without changing any callers.
-
-### Local Persistence
-
-SwiftData is the app's source of truth. Events, saved events, tickets, schedule sessions, and recent searches are stored in a `ModelContainer`; the UI observes the store and the fake API refreshes data *into* it, which is what makes the app offline-capable.
+`EventlyAPI` has one function per endpoint; `APIClient` adds the token, refreshes it once on a 401 (shared by parallel requests), and turns errors into the server's own messages. Repositories write to the server first and then cache its answer in SwiftData; screens read the cache, so what was loaded stays readable offline. Logging in or out wipes the cache and this phone's reminders. The fake services and bundled demo JSON of Phases 2–8 were removed (they remain on `main`).
 
 ---
 
 ## Testing
 
-Tests use **Swift Testing** (`@Test`, `#expect`, `#require`) with protocol-based fakes and an in-memory `ModelContainer`. Coverage grows with each phase (RSVP validation, save/unsave, ticket generation, filtering/search, reminder scheduling, store round-trips, and view-model behavior).
+Tests use **Swift Testing** (`@Test`, `#expect`, `#require`) with an in-memory `ModelContainer` and, since Phase 9A, a **fake server** (`StubServer`, a `URLProtocol`) answering with JSON recorded from the real API. 136 tests: the API client (refresh, errors, 429), contract tests on every recording, the cache rules, idempotent booking, login/logout, and every view model.
 
 ---
 
@@ -169,6 +165,8 @@ More (Filters, Organizer, Dark mode) in [`docs/SCREENSHOTS.md`](docs/SCREENSHOTS
 | 6 ✅ | Organizer + Profile + Settings |
 | 7 ✅ | Notifications + Background sync |
 | 8 ✅ | Documentation & CI |
+| 9A ✅ | The Evently API: login, Keychain tokens, events / search / saved / schedule / RSVP / tickets / organizers / profile on the server (branch `feature/api-binding`) |
+| 9B | Live seats (SSE), `/settings`, Notifications screen, Load more, time-zone sync |
 
 ---
 

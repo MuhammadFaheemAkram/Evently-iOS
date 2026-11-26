@@ -79,13 +79,18 @@ final class EventDetailViewModel {
             try await refreshEventDetail(id: eventId)
             state.event = try getEventDetail(id: eventId)
 
-            if let organizerId = state.event?.organizer.id {
-                state.organizer = try? await getOrganizer(id: organizerId)
-            }
+            // Phase 9A: the detail response already carries the full organizer
+            // (bio, event count); no extra request is needed for this screen.
+            state.organizer = state.event?.organizer
 
             try? await refreshSchedule(eventId: eventId)
             let sessions = (try? observeSchedule(eventId: eventId)) ?? []
             state.schedulePreview = Array(sessions.prefix(previewSessionCount))
+        } catch AppError.notFound {
+            // Phase 9A: cancelled or unpublished on the server; the cached
+            // copy was removed too, so nothing stale stays on screen.
+            state.event = nil
+            state.errorMessage = AppError.notFound.errorDescription
         } catch {
             // If we have cached detail we stay usable; only surface the error
             // when there's nothing to show.
@@ -96,13 +101,13 @@ final class EventDetailViewModel {
         }
     }
 
-    func toggleSave() {
+    func toggleSave() async {
         guard let event = state.event else { return }
         do {
             if event.isSaved {
-                try unsaveEvent(eventId: event.id)
+                try await unsaveEvent(eventId: event.id)
             } else {
-                try saveEvent(eventId: event.id)
+                try await saveEvent(eventId: event.id)
             }
             state.event = try getEventDetail(id: eventId)
         } catch {

@@ -12,7 +12,7 @@ import Foundation
 @MainActor
 struct BookmarkSessionUseCase {
     let repository: any ScheduleRepository
-    func callAsFunction(sessionId: String, isBookmarked: Bool) throws {
-        try repository.setBookmark(isBookmarked, sessionId: sessionId)
+    func callAsFunction(sessionId: String, isBookmarked: Bool) async throws {
+        try await repository.setBookmark(isBookmarked, sessionId: sessionId)
     }
 }

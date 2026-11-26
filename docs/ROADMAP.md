@@ -15,6 +15,8 @@ and a phase summary in [`docs/`](.). All phases are complete.
 | 6 ✅ | Organizer + Profile + Settings | `feat(profile): implement organizer, profile, and settings` |
 | 7 ✅ | Notifications + Background sync | `feat(reminders): implement notifications and background sync` |
 | 8 ✅ | Documentation & CI | `docs(project): finalize evently documentation and CI setup` |
+| 9A ✅ | The Evently API (branch `feature/api-binding`): login, Keychain tokens, server-backed events, search, saved, schedule, RSVP with real ticket types + Idempotency-Key, tickets, organizers, profile; SwiftData as the cache — [summary](PHASE_9A_SUMMARY.md) | `feat(api): …` |
+| 9B | Live seats (SSE), `/settings`, Notifications screen, Load more, time-zone sync | — |
 
 Per-phase write-ups: [`PHASE_1_SUMMARY.md`](PHASE_1_SUMMARY.md) … [`PHASE_7_SUMMARY.md`](PHASE_7_SUMMARY.md).
 

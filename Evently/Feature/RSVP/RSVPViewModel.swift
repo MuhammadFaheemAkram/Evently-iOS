@@ -10,23 +10,25 @@ import Foundation
 /// Explicit UI state for the RSVP flow.
 struct RsvpState: Equatable {
     var event: Event?
-    var selectedTicketType: TicketType?
+    /// Phase 9A: the chosen ticket type's SERVER id.
+    var selectedOptionId: String?
     var attendeeNote = ""
     var isSubmitting = false
     var errorMessage: String?
-
-    /// Set on a successful booking — the view consumes this once to navigate to
-    /// the new ticket, then acknowledges it.
     var bookedTicket: Ticket?
 
+    /// The event's real ticket types (Phase 9A), cheapest first.
+    var options: [TicketOption] { event?.ticketOptions ?? [] }
+
+    var selectedOption: TicketOption? {
+        options.first { $0.id == selectedOptionId }
+    }
+
     var canSubmit: Bool {
-        event != nil && selectedTicketType != nil && !isSubmitting
+        event != nil && selectedOption.map { !$0.isSoldOut } == true && !isSubmitting
     }
 }
 
-/// Drives the RSVP flow: pick a ticket type, add a note, confirm, and hand off
-/// to Tickets. Validation gates submission; a one-shot `bookedTicket` effect
-/// drives the navigate-to-ticket transition.
 @MainActor
 @Observable
 final class RSVPViewModel {
@@ -36,78 +38,95 @@ final class RSVPViewModel {
     private let getEventDetail: GetEventDetailUseCase
     private let refreshEventDetail: RefreshEventDetailUseCase
     private let rsvpEvent: RsvpEventUseCase
-    private let profileRepository: any ProfileRepository
     private let sendConfirmation: SendRsvpConfirmationUseCase
     private let scheduleReminder: ScheduleEventReminderUseCase
+    private let makeKey: () -> String
+
+    /// THE IDEMPOTENCY KEY RULE (Android 8A): one key per booking ATTEMPT.
+    /// - kept while the user retries the SAME choice (a timeout may hide a
+    ///   booking that did happen: the same key returns that same ticket);
+    /// - replaced when the choice or the note changes (a different request);
+    /// - dropped after a success.
+    private var idempotencyKey: String?
 
     init(
         eventId: String,
         eventRepository: any EventRepository,
         rsvpRepository: any RsvpRepository,
-        profileRepository: any ProfileRepository,
-        reminderRepository: any ReminderRepository
+        reminderRepository: any ReminderRepository,
+        makeKey: @escaping () -> String = { UUID().uuidString }
     ) {
         self.eventId = eventId
         self.getEventDetail = GetEventDetailUseCase(repository: eventRepository)
         self.refreshEventDetail = RefreshEventDetailUseCase(repository: eventRepository)
         self.rsvpEvent = RsvpEventUseCase(repository: rsvpRepository)
-        self.profileRepository = profileRepository
         self.sendConfirmation = SendRsvpConfirmationUseCase(repository: reminderRepository)
         self.scheduleReminder = ScheduleEventReminderUseCase(repository: reminderRepository)
+        self.makeKey = makeKey
     }
 
+    /// The cached event at once, then the server's: the ticket types and the
+    /// seats left must be current before anyone books.
     func onAppear() async {
         state.event = try? getEventDetail(id: eventId)
-        // If reached without a cached event (e.g. a deep link), fetch it.
-        if state.event == nil {
-            try? await refreshEventDetail(id: eventId)
-            state.event = try? getEventDetail(id: eventId)
+        do {
+            state.event = try await refreshEventDetail(id: eventId)
+        } catch {
+            if state.event == nil || state.options.isEmpty {
+                state.errorMessage = (error as? AppError)?.errorDescription ?? error.localizedDescription
+            }
         }
-        // Default the selection to a sensible tier for the event's price.
-        if state.selectedTicketType == nil {
-            state.selectedTicketType = state.event?.priceType == .free ? .free : .standard
+        // Default: the cheapest type that still has seats.
+        if state.selectedOption == nil {
+            state.selectedOptionId = state.options.first { !$0.isSoldOut }?.id
         }
     }
 
-    func selectTicketType(_ type: TicketType) {
-        state.selectedTicketType = type
+    func selectOption(_ option: TicketOption) {
+        guard !option.isSoldOut, option.id != state.selectedOptionId else { return }
+        state.selectedOptionId = option.id
+        idempotencyKey = nil // a different booking
     }
 
     func updateNote(_ note: String) {
+        guard note != state.attendeeNote else { return }
         state.attendeeNote = note
+        idempotencyKey = nil
     }
 
     func submit() async {
-        guard let event = state.event, let ticketType = state.selectedTicketType else {
+        guard let event = state.event, let option = state.selectedOption, !option.isSoldOut else {
             state.errorMessage = "Please choose a ticket type."
             return
         }
+        let key = idempotencyKey ?? makeKey()
+        idempotencyKey = key
         state.isSubmitting = true
         state.errorMessage = nil
-
-        let userName = (try? profileRepository.profile().name) ?? "Guest"
         let note = state.attendeeNote.trimmingCharacters(in: .whitespacesAndNewlines)
-
         do {
             let ticket = try await rsvpEvent(
                 eventId: event.id,
-                userName: userName,
-                ticketType: ticketType,
-                note: note.isEmpty ? nil : note
+                ticketOptionId: option.id,
+                note: note.isEmpty ? nil : note,
+                idempotencyKey: key
             )
+            idempotencyKey = nil
             // Fire the confirmation and schedule a reminder (both no-op when
             // notifications are disabled).
             await sendConfirmation(event: event, ticket: ticket)
             await scheduleReminder(for: event)
             state.bookedTicket = ticket
         } catch {
+            // e.g. "This event is sold out." (409 SOLD_OUT): the server's words.
             state.errorMessage = (error as? AppError)?.errorDescription
                 ?? "We couldn't complete your RSVP. Please try again."
+            // Seats may have changed while the form was open.
+            if let fresh = try? await refreshEventDetail(id: eventId) { state.event = fresh }
         }
         state.isSubmitting = false
     }
 
-    /// Called by the view after it has handled the navigate-to-ticket effect.
     func acknowledgeBooking() {
         state.bookedTicket = nil
     }

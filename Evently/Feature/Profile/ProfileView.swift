@@ -41,7 +41,7 @@ struct ProfileView: View {
                     savedEventRepository: environment.savedEventRepository
                 )
             }
-            viewModel?.onAppear()
+            await viewModel?.onAppear()
         }
     }
 
@@ -60,7 +60,7 @@ struct ProfileView: View {
         .sheet(isPresented: $showEdit) {
             if let profile = viewModel.state.profile {
                 EditProfileView(profile: profile) { name, email in
-                    viewModel.save(name: name, email: email)
+                    Task { await viewModel.save(name: name) }
                 }
             }
         }
@@ -138,11 +138,14 @@ private struct EditProfileView: View {
                     TextField("Name", text: $name)
                         .textInputAutocapitalization(.words)
                 }
-                Section("Email") {
-                    TextField("Email", text: $email)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                Section {
+                    // Phase 9A: the email is the login; the server keeps it read-only.
+                    LabeledContent("Email", value: email)
+                        .foregroundStyle(Theme.Colors.secondaryText)
+                } header: {
+                    Text("Email")
+                } footer: {
+                    Text("Your email is your login and can't be changed here.")
                 }
             }
             .navigationTitle("Edit profile")

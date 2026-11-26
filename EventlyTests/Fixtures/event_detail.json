@@ -1,0 +1,44 @@
+{
+    "id": "519809bc-5302-40b9-99c1-a916c6528c45",
+    "title": "Design Systems Summit",
+    "category": "DESIGN",
+    "startsAt": "2026-11-27T18:00:00Z",
+    "endsAt": "2026-11-27T23:00:00Z",
+    "locationType": "OFFLINE",
+    "venueName": "Downtown Studio",
+    "city": "San Francisco",
+    "bannerUrl": "https://example.com/events/design-systems-summit.jpg",
+    "isFeatured": true,
+    "organizer": {
+        "id": "31bfc17d-00b1-4ad4-9bc5-2d568ad7599a",
+        "name": "Design Loop",
+        "bio": "Workshops and talks for product designers and design systems teams.",
+        "avatarUrl": "https://example.com/organizers/design-loop.png",
+        "upcomingEventCount": 1
+    },
+    "priceType": "PAID",
+    "attendeeCount": 96,
+    "seatsLeft": 44,
+    "isSaved": false,
+    "isRsvped": false,
+    "description": "A focused workshop on scalable components, governance, accessibility, and designer-developer workflow.",
+    "address": "24 Mission Avenue",
+    "ticketTypes": [
+        {
+            "id": "96e5a868-41fb-4392-8d9f-d4f824f06885",
+            "kind": "STANDARD",
+            "price": "49.00",
+            "currency": "USD",
+            "capacity": 120,
+            "seatsLeft": 40
+        },
+        {
+            "id": "164be320-605a-4db9-971d-6fe1891e33ef",
+            "kind": "VIP",
+            "price": "149.00",
+            "currency": "USD",
+            "capacity": 20,
+            "seatsLeft": 4
+        }
+    ]
+}

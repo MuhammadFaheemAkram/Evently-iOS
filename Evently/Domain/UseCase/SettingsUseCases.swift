@@ -37,15 +37,3 @@ struct UpdatePreferredCityUseCase {
     let repository: any SettingsRepository
     func callAsFunction(_ city: String) { repository.updatePreferredCity(city) }
 }
-
-@MainActor
-struct ClearCacheUseCase {
-    let repository: any DemoDataRepository
-    func callAsFunction() throws { try repository.clearCache() }
-}
-
-@MainActor
-struct ResetDemoDataUseCase {
-    let repository: any DemoDataRepository
-    func callAsFunction() throws { try repository.resetDemoData() }
-}

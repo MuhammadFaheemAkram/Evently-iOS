@@ -56,6 +56,13 @@ final class Router {
 
     /// Switch tabs and reset that tab to its root — used by deep links and
     /// cross-tab actions (e.g. "view my new ticket" after an RSVP).
+    /// Phase 9A: back to Discover with every stack empty, when someone logs
+    /// in or out (no screen of the previous user may stay on a back stack).
+    func reset() {
+        paths = [:]
+        selectedTab = .discover
+    }
+
     func switchTo(_ tab: AppTab) {
         selectedTab = tab
     }
