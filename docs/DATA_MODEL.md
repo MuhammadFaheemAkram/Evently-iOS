@@ -57,6 +57,13 @@ The bundled JSON and `DemoDataSeeder` are gone (they remain on `main`). After lo
 
 The store is wiped at logout and at every login.
 
+**Phase 9B:**
+- No new entities.
+- Live seat counts are written into the existing `EventEntity` fields (`seatsLeft`, `attendeeCount`, each `ticketOptions[i].seatsLeft`).
+- Notifications are not cached.
+- The account settings (notifications, reminder time, city) are the server's, copied into `SettingsStore` (`UserDefaults`) and removed at login and logout; the theme stays.
+- `ReminderLeadTime` is now 5, 15, 30, 60, 120 or 1440 minutes; an old stored `0` falls back to 1 hour.
+
 ## Persistence choices
 
 - Enum fields are persisted as **raw strings** (`categoryRaw`, `priceTypeRaw`, `ticketTypeRaw`) for predicate compatibility; mappers decode defensively (unknown values fall back to a safe default).

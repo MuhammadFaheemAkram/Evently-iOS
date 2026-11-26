@@ -1,0 +1,5 @@
+{
+    "notificationsEnabled": true,
+    "reminderMinutesBefore": 60,
+    "preferredCity": null
+}

@@ -73,4 +73,22 @@ final class SettingsStore {
         preferredCity = city
         defaults.set(city, forKey: Keys.preferredCity)
     }
+
+    /// Phase 9B: the server's copy of the ACCOUNT settings, saved at once.
+    func applyAccountSettings(notificationsEnabled: Bool, reminderLead: ReminderLeadTime, preferredCity: String) {
+        setNotificationsEnabled(notificationsEnabled)
+        setReminderLead(reminderLead)
+        setPreferredCity(preferredCity)
+    }
+
+    /// Phase 9B: at login and logout. The account settings belong to the
+    /// user who left; the theme belongs to the PHONE and stays.
+    func clearAccountSettings() {
+        for key in [Keys.notificationsEnabled, Keys.reminderLead, Keys.preferredCity] {
+            defaults.removeObject(forKey: key)
+        }
+        notificationsEnabled = true
+        reminderLead = .oneHour
+        preferredCity = ""
+    }
 }

@@ -251,4 +251,33 @@ struct APIContractTests {
         let notFound = try JSONDecoder().decode(APIErrorDTO.self, from: Data(Fixture.text("error_404_event").utf8))
         #expect(notFound.code == "NOT_FOUND")
     }
+
+    // MARK: - Phase 9B
+
+    @Test("settings.json decodes; a null city becomes empty on the phone")
+    func settingsContract() throws {
+        let dto = try JSONDecoder().decode(SettingsDTO.self, from: Data(Fixture.text("settings").utf8))
+        #expect(dto.notificationsEnabled)
+        #expect(dto.reminderMinutesBefore == 60)
+        #expect(dto.preferredCity == nil)
+    }
+
+    @Test("notifications.json decodes with its date")
+    func notificationsContract() throws {
+        let list = try JSONDecoder().decode([SentNotificationDTO].self, from: Data(Fixture.text("notifications").utf8))
+        let first = try #require(list.first)
+        #expect(first.kind == "RSVP_CONFIRMED")
+        #expect((try? APIFormat.date(first.sentAt)) != nil) // microseconds in the timestamp
+    }
+
+    @Test("events_page_1.json has a cursor; events_page_2.json ends the list")
+    func pagesContract() throws {
+        let first = try JSONDecoder().decode(EventPageDTO.self, from: Data(Fixture.text("events_page_1").utf8))
+        let second = try JSONDecoder().decode(EventPageDTO.self, from: Data(Fixture.text("events_page_2").utf8))
+        #expect(first.items.count == 5)
+        #expect(first.nextCursor != nil)
+        #expect(second.items.count == 2)
+        #expect(second.nextCursor == nil)
+        #expect(Set(first.items.map(\.id)).isDisjoint(with: second.items.map(\.id))) // no repeats
+    }
 }

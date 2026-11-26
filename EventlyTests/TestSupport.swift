@@ -46,7 +46,15 @@ enum TestSupport {
     /// a FAKE Evently API (Phase 9A). By default the fake answers with JSON
     /// recorded from the real server (`RecordedEvently`); pass your own for
     /// errors or delays. Not refreshed: call a repository in the test.
-    static func makeEnvironment(server: StubServer = RecordedEvently.server()) -> AppEnvironment {
+    ///
+    /// Phase 9B: live reconnects don't wait, and the phone's time zone is the
+    /// recorded user's (Asia/Karachi), so no test depends on the Mac's zone.
+    static let phoneTimeZone = "Asia/Karachi"
+
+    static func makeEnvironment(
+        server: StubServer = RecordedEvently.server(),
+        phoneTimeZone: String = phoneTimeZone
+    ) -> AppEnvironment {
         let container = ModelContainerFactory.makeInMemory()
         retainedContainers.append(container)
         retainedServers.append(server)
@@ -57,7 +65,9 @@ enum TestSupport {
             clock: FixedClock(now: referenceDate),
             settings: makeSettingsStore(),
             notificationScheduler: FakeNotificationScheduler(),
-            backgroundCoordinator: FakeBackgroundTaskCoordinator()
+            backgroundCoordinator: FakeBackgroundTaskCoordinator(),
+            liveRetryDelay: { _ in .zero },
+            phoneTimeZone: { phoneTimeZone }
         )
     }
 

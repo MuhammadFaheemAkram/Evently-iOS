@@ -36,7 +36,8 @@ struct EventDetailView: View {
                     savedEventRepository: environment.savedEventRepository,
                     organizerRepository: environment.organizerRepository,
                     scheduleRepository: environment.scheduleRepository,
-                    reminderRepository: environment.reminderRepository
+                    reminderRepository: environment.reminderRepository,
+                    liveSeatsRepository: environment.liveSeatsRepository
                 )
             }
             await viewModel?.onAppear()
@@ -50,6 +51,14 @@ private struct EventDetailContent: View {
     let now: Date
 
     var body: some View {
+        content
+            // Phase 9B: live seats while this screen is visible; cancelled
+            // (connection closed) when it disappears.
+            .task { await viewModel.watchLive() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let state = viewModel.state
 
         if state.isLoading && state.event == nil {
@@ -130,6 +139,12 @@ private struct EventDetailContent: View {
             factRow(icon: "person.2", text: "\(event.attendeeCount.formatted()) going")
             // Phase 9A: the server's count, across all ticket types.
             factRow(icon: "chair", text: event.seatsLeft > 0 ? "\(event.seatsLeft.formatted()) seats left" : "Sold out")
+            if let liveLabel = viewModel.state.liveLabel {
+                Text(liveLabel) // Phase 9B
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.Colors.accent)
+                    .accessibilityIdentifier("event-detail-live-label")
+            }
         }
     }
 

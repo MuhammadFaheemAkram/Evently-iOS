@@ -4,7 +4,31 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 a phased, conventional-commit history.
 
-## [Unreleased] — Phase 9A (branch `feature/api-binding`)
+## [Unreleased] — Phase 9B (branch `feature/api-binding`)
+
+### Added
+
+- Live seats left on Event Detail and RSVP over Server-Sent Events
+  (`URLSession.bytes` + an SSE parser), written into SwiftData, reconnecting
+  after 3 → 30 s, open only while the screen is visible.
+- Notifications, reminder time and preferred city saved on the server
+  (`PATCH /settings`, one field per request); cleared at login and logout.
+- A Notifications screen (Profile → Notifications, `GET /me/notifications`).
+- Load more on Discover with the server's cursor (5 per page).
+- The phone's time zone sent to the server when it differs.
+- 38 tests and new recordings (live stream, settings, notifications, pages).
+
+### Changed
+
+- Reminder choices: 5, 15, 30 min, 1 h, 2 h, 1 day ("At start" removed: the
+  server accepts 5–1440 minutes).
+- The preferred city saves on Return / Save instead of every keystroke.
+
+### Fixed
+
+- Logging out from Settings no longer sends `GET /settings` without a token.
+
+## Phase 9A (branch `feature/api-binding`)
 
 ### Added
 

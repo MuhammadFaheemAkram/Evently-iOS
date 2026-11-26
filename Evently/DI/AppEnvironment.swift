@@ -39,6 +39,9 @@ final class AppEnvironment {
     let profileRepository: any ProfileRepository
     let settingsRepository: any SettingsRepository
     let reminderRepository: any ReminderRepository
+    /// Phase 9B: live seats over SSE, and the server's notifications.
+    let liveSeatsRepository: any LiveSeatsRepository
+    let inboxRepository: any InboxRepository
 
     // Side-effect coordinators (behind protocols)
     let notificationScheduler: any NotificationScheduler
@@ -49,6 +52,8 @@ final class AppEnvironment {
     /// - Parameters:
     ///   - authSession: Keychain-backed in the app; in-memory in tests/previews.
     ///   - urlSession: `.shared` in the app; a fake server in tests.
+    ///   - liveRetryDelay: Phase 9B: the wait before a live reconnect; tests make it zero.
+    ///   - phoneTimeZone: Phase 9B: the zone sent to the server; tests fix it.
     init(
         modelContainer: ModelContainer,
         authSession: AuthSession,
@@ -57,7 +62,9 @@ final class AppEnvironment {
         clock: any Clock = SystemClock(),
         settings: SettingsStore = SettingsStore(),
         notificationScheduler: any NotificationScheduler = UNNotificationScheduler(),
-        backgroundCoordinator: (any BackgroundTaskCoordinator)? = nil
+        backgroundCoordinator: (any BackgroundTaskCoordinator)? = nil,
+        liveRetryDelay: @escaping (Int) -> Duration = LiveRetryPolicy.delay,
+        phoneTimeZone: @escaping () -> String = { TimeZone.current.identifier }
     ) {
         self.router = router
         self.clock = clock
@@ -78,10 +85,12 @@ final class AppEnvironment {
         let profileStore = ProfileStore(context: context)
         let maintenanceStore = MaintenanceStore(context: context)
 
+        let settingsRepository = SettingsRepositoryLive(api: api, store: settings)
         self.authRepository = AuthRepository(
             api: api,
             session: authSession,
             maintenanceStore: maintenanceStore,
+            settingsRepository: settingsRepository,
             notificationScheduler: notificationScheduler
         )
 
@@ -90,7 +99,7 @@ final class AppEnvironment {
         // which isn't fully initialized yet.
         let eventRepository = EventRepositoryLive(api: api, store: eventStore)
         let savedEventRepository = SavedEventRepositoryLive(api: api, store: eventStore)
-        let profileRepository = ProfileRepositoryLive(api: api, store: profileStore)
+        let profileRepository = ProfileRepositoryLive(api: api, store: profileStore, phoneZone: phoneTimeZone)
         let ticketRepository = TicketRepositoryLive(api: api, store: ticketStore, profileStore: profileStore)
         let reminderRepository = ReminderRepositoryLive(
             scheduler: notificationScheduler,
@@ -115,12 +124,20 @@ final class AppEnvironment {
         self.scheduleRepository = ScheduleRepositoryLive(api: api, store: scheduleStore)
         self.organizerRepository = OrganizerRepositoryLive(api: api, store: eventStore)
         self.profileRepository = profileRepository
-        self.settingsRepository = SettingsRepositoryLive(store: settings)
+        self.settingsRepository = settingsRepository
         self.reminderRepository = reminderRepository
+        // The same URLSession as the API, so tests can stub the stream too.
+        self.liveSeatsRepository = LiveSeatsRepositoryLive(
+            source: SSELiveSeatsSource(session: urlSession),
+            store: eventStore,
+            retryDelay: liveRetryDelay
+        )
+        self.inboxRepository = InboxRepositoryLive(api: api)
         self.refreshAccountData = RefreshAccountDataUseCase(
             profile: profileRepository,
             saved: savedEventRepository,
-            tickets: ticketRepository
+            tickets: ticketRepository,
+            settings: settingsRepository
         )
 
         self.backgroundCoordinator = backgroundCoordinator ?? BGTaskCoordinator(

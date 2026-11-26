@@ -18,4 +18,6 @@ enum Route: Hashable, Sendable {
     case organizer(organizerId: String)
     case schedule(eventId: String)
     case settings
+    /// Phase 9B: what the server sent (`GET /me/notifications`).
+    case notifications
 }

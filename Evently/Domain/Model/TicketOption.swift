@@ -24,6 +24,11 @@ struct TicketOption: Identifiable, Codable, Sendable, Equatable, Hashable {
 
     var isSoldOut: Bool { seatsLeft <= 0 }
 
+    /// Phase 9B: the same type with a live seat count.
+    func withSeatsLeft(_ seatsLeft: Int) -> TicketOption {
+        TicketOption(id: id, type: type, price: price, currency: currency, capacity: capacity, seatsLeft: seatsLeft)
+    }
+
     /// "Free" or "$25.00".
     var priceLabel: String {
         price == 0 ? "Free" : price.formatted(.currency(code: currency))

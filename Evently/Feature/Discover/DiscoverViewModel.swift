@@ -17,6 +17,9 @@ struct DiscoverState: Equatable {
     var selectedCategory: EventCategory?
     var errorMessage: String?
     var hasLoaded = false
+    /// Phase 9B: the server has another page of upcoming events.
+    var canLoadMore = false
+    var isLoadingMore = false
 
     var isEmpty: Bool { featured.isEmpty && upcoming.isEmpty }
 }
@@ -24,7 +27,7 @@ struct DiscoverState: Equatable {
 /// Drives the Discover screen.
 ///
 /// Offline-first: it reads cached events from the store immediately, then
-/// refreshes from the (fake) API and re-reads. Save/unsave and category changes
+/// refreshes from the API and re-reads. Save/unsave and category changes
 /// re-read from the store so the UI always reflects the single source of truth.
 @MainActor
 @Observable
@@ -36,8 +39,10 @@ final class DiscoverViewModel {
     private let observeUpcoming: ObserveUpcomingEventsUseCase
     private let saveEvent: SaveEventUseCase
     private let unsaveEvent: UnsaveEventUseCase
+    private let loadMoreUpcoming: LoadMoreUpcomingEventsUseCase
 
     init(eventRepository: any EventRepository, savedEventRepository: any SavedEventRepository) {
+        self.loadMoreUpcoming = LoadMoreUpcomingEventsUseCase(repository: eventRepository)
         self.refreshEvents = RefreshEventsUseCase(repository: eventRepository)
         self.observeFeatured = ObserveFeaturedEventsUseCase(repository: eventRepository)
         self.observeUpcoming = ObserveUpcomingEventsUseCase(repository: eventRepository)
@@ -71,6 +76,19 @@ final class DiscoverViewModel {
         state.isRefreshing = false
     }
 
+    /// Phase 9B: "Load more". A failure keeps the list and shows a message.
+    func loadMore() async {
+        guard !state.isLoadingMore else { return }
+        state.isLoadingMore = true
+        do {
+            try await loadMoreUpcoming()
+            readFromStore()
+        } catch {
+            state.errorMessage = (error as? AppError)?.errorDescription ?? "Could not load more events."
+        }
+        state.isLoadingMore = false
+    }
+
     func selectCategory(_ category: EventCategory?) {
         state.selectedCategory = category
         readFromStore()
@@ -94,5 +112,6 @@ final class DiscoverViewModel {
     private func readFromStore() {
         state.featured = (try? observeFeatured()) ?? []
         state.upcoming = (try? observeUpcoming(category: state.selectedCategory)) ?? []
+        state.canLoadMore = loadMoreUpcoming.canLoadMore
     }
 }

@@ -53,6 +53,7 @@ struct RSVPViewModelTests {
             eventRepository: environment.eventRepository,
             rsvpRepository: environment.rsvpRepository,
             reminderRepository: environment.reminderRepository,
+            liveSeatsRepository: environment.liveSeatsRepository,
             makeKey: keys.next
         )
         return (vm, environment)

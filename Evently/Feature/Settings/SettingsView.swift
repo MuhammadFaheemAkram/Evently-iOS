@@ -7,8 +7,8 @@
 
 import SwiftUI
 
-/// Settings: appearance, notifications, reminder time, preferred city, and
-/// demo-data maintenance.
+/// Settings: appearance (this phone), notifications, reminder time and
+/// preferred city (the account, Phase 9B), and Log Out.
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var viewModel: SettingsViewModel?
@@ -25,6 +25,12 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .task {
+            // Phase 9B, measured in the simulator: Log Out (on THIS screen)
+            // makes SwiftUI build the screen once more while the tabs are torn
+            // down, and that copy's task ran logged out: GET /settings went
+            // out without a token (401). A screen that leaves no request for
+            // a user who has gone.
+            guard environment.authSession.isLoggedIn else { return }
             if viewModel == nil {
                 viewModel = SettingsViewModel(
                     settingsRepository: environment.settingsRepository,
@@ -32,6 +38,7 @@ struct SettingsView: View {
                     reminderRepository: environment.reminderRepository
                 )
             }
+            await viewModel?.onAppear()
         }
     }
 
@@ -48,28 +55,52 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Notifications") {
+            // Phase 9B: these three are saved to the account on the server.
+            Section {
                 Toggle("Event reminders", isOn: Binding(
-                    get: { viewModel.settings.notificationsEnabled },
-                    set: { viewModel.setNotificationsEnabled($0) }
+                    get: { viewModel.notificationsEnabled },
+                    set: { newValue in Task { await viewModel.setNotificationsEnabled(newValue) } }
                 ))
                 Picker("Remind me", selection: Binding(
-                    get: { viewModel.settings.reminderLead },
-                    set: { viewModel.setReminderLead($0) }
+                    get: { viewModel.reminderLead },
+                    set: { newValue in Task { await viewModel.setReminderLead(newValue) } }
                 )) {
                     ForEach(ReminderLeadTime.allCases) { lead in
                         Text(lead.displayName).tag(lead)
                     }
                 }
-                .disabled(!viewModel.settings.notificationsEnabled)
+                .disabled(!viewModel.notificationsEnabled)
+            } header: {
+                Text("Notifications")
+            } footer: {
+                Text("Saved to your account: the server uses them for confirmations and reminders. Changing the time also moves reminders already scheduled for your tickets.")
             }
 
-            Section("Preferences") {
-                TextField("Preferred city", text: Binding(
-                    get: { viewModel.settings.preferredCity },
-                    set: { viewModel.setPreferredCity($0) }
-                ))
-                .textInputAutocapitalization(.words)
+            Section {
+                HStack {
+                    TextField("Preferred city", text: Binding(
+                        get: { viewModel.cityDraft },
+                        set: { viewModel.editCity($0) }
+                    ))
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+                    .onSubmit { Task { await viewModel.saveCity() } }
+
+                    if viewModel.canSaveCity {
+                        Button("Save") { Task { await viewModel.saveCity() } }
+                            .buttonStyle(.borderless)
+                    } else if viewModel.isSavingCity {
+                        ProgressView()
+                    }
+                }
+            } header: {
+                Text("Preferences")
+            } footer: {
+                if let cityError = viewModel.cityError {
+                    Text(cityError).foregroundStyle(Theme.Colors.destructive)
+                } else {
+                    Text("Leave it empty to clear it.")
+                }
             }
 
             Section("Account") {
@@ -95,6 +126,17 @@ struct SettingsView: View {
             Button("Log Out", role: .destructive) { Task { await viewModel.logOut() } }
         } message: {
             Text("Your tickets and saved events stay on the server. This device's copy is removed.")
+        }
+        .alert(
+            "Couldn't save",
+            isPresented: Binding(
+                get: { viewModel.errorMessage != nil },
+                set: { if !$0 { viewModel.acknowledgeError() } }
+            )
+        ) {
+            Button("OK") { viewModel.acknowledgeError() }
+        } message: {
+            Text(viewModel.errorMessage ?? "")
         }
         .alert(
             "Done",

@@ -210,3 +210,94 @@ struct TicketDTO: Decodable {
     let event: TicketEventDTO
     let ticketType: TicketTypeInfoDTO
 }
+
+// MARK: - Phase 9B: settings, notifications, time zone
+
+/// GET / PATCH /settings: the settings the SERVER acts on (backend Phase 7).
+/// The theme is not here: it belongs to the phone.
+struct SettingsDTO: Decodable {
+    let notificationsEnabled: Bool
+    /// 5 to 1440. Changing it also MOVES the reminders the server already queued.
+    let reminderMinutesBefore: Int
+    let preferredCity: String?
+}
+
+/// The body of PATCH /settings: ONE changed field.
+///
+/// Why not a struct with three optionals? The server's rule is "only the
+/// fields sent change", and `preferredCity: null` means "clear the city".
+/// Synthesized `Encodable` leaves nil out, so it could never send that null;
+/// a custom `encode(to:)` says exactly what goes in the JSON:
+///
+///     .notificationsEnabled(false)   -> {"notificationsEnabled": false}
+///     .preferredCity(nil)            -> {"preferredCity": null}
+///
+/// (Android builds the same body by hand with a `JsonObject`.)
+enum SettingsChangeDTO: Encodable {
+    case notificationsEnabled(Bool)
+    case reminderMinutesBefore(Int)
+    case preferredCity(String?)
+
+    private enum CodingKeys: String, CodingKey {
+        case notificationsEnabled, reminderMinutesBefore, preferredCity
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .notificationsEnabled(enabled):
+            try container.encode(enabled, forKey: .notificationsEnabled)
+        case let .reminderMinutesBefore(minutes):
+            try container.encode(minutes, forKey: .reminderMinutesBefore)
+        case let .preferredCity(city):
+            // encode(nil) would skip the key; encodeNil writes `null`.
+            if let city {
+                try container.encode(city, forKey: .preferredCity)
+            } else {
+                try container.encodeNil(forKey: .preferredCity)
+            }
+        }
+    }
+}
+
+/// PATCH /auth/me with ONLY the time zone: {"timeZone": "Asia/Karachi"}.
+struct TimeZoneUpdateDTO: Encodable {
+    let timeZone: String
+}
+
+/// One entry of GET /me/notifications: what the server actually SENT
+/// (backend Phase 6), newest first.
+struct SentNotificationDTO: Decodable {
+    let id: String
+    /// RSVP_CONFIRMED, EVENT_REMINDER, EVENT_CANCELLED… A String, so a kind
+    /// a newer server adds can't break the whole list.
+    let kind: String
+    let eventId: String
+    let title: String
+    let body: String
+    let sentAt: String
+}
+
+// MARK: - Phase 9B: live seats (Server-Sent Events)
+
+/// The `data:` of `event: seats` on GET /events/{id}/live (backend Phase 7):
+///
+///     event: seats
+///     data: {"eventId": "…", "seatsLeft": 44, "attendeeCount": 96, "ticketTypes": [...]}
+struct LiveSeatsDTO: Decodable {
+    let eventId: String
+    let seatsLeft: Int
+    let attendeeCount: Int
+    let ticketTypes: [LiveTicketTypeDTO]
+}
+
+struct LiveTicketTypeDTO: Decodable {
+    let id: String
+    let kind: String
+    let seatsLeft: Int
+}
+
+/// `event: closed`: the event was cancelled or unpublished while we watched.
+struct LiveClosedDTO: Decodable {
+    let reason: String
+}

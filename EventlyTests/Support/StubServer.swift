@@ -32,6 +32,12 @@ nonisolated final class StubServer: @unchecked Sendable {
             Response(status: status, body: Data(text.utf8), delay: delay, headers: headers)
         }
 
+        /// Phase 9B: a Server-Sent Events response. The fake delivers it all
+        /// at once and then ENDS it, which the app treats as a dropped stream.
+        static func stream(_ text: String, status: Int = 200) -> Response {
+            Response(status: status, body: Data(text.utf8), headers: ["Content-Type": "text/event-stream"])
+        }
+
         static let noContent = Response(status: 204)
         static let offline = Response(error: URLError(.cannotConnectToHost))
     }
@@ -171,11 +177,35 @@ private final class BundleToken {}
 /// for the Android app's contract tests. To refresh one, save the API's
 /// answer again, e.g. `curl -s localhost:8002/api/v1/events?limit=50`.
 nonisolated enum Fixture {
-    static func text(_ name: String) -> String {
-        guard let url = Bundle(for: BundleToken.self).url(forResource: name, withExtension: "json"),
+    static func text(_ name: String, extension fileExtension: String = "json") -> String {
+        guard let url = Bundle(for: BundleToken.self).url(forResource: name, withExtension: fileExtension),
               let text = try? String(contentsOf: url, encoding: .utf8)
-        else { fatalError("Missing fixture \(name).json") }
+        else { fatalError("Missing fixture \(name).\(fileExtension)") }
         return text
+    }
+
+    /// Phase 9B: live_stream.txt, the first 2 s of
+    /// `curl -N localhost:8002/api/v1/events/<Design Systems Summit>/live`.
+    static var liveStream: String { text("live_stream", extension: "txt") }
+
+    /// Phase 9B: one `event: seats` message with other numbers, in the
+    /// server's exact format (`sse_message()` in app/services/live_stream.py).
+    static func seatsMessage(seatsLeft: Int, attendeeCount: Int, standard: Int, vip: Int, eventId: String = designSummitId) -> String {
+        "event: seats\ndata: {\"eventId\": \"\(eventId)\", \"seatsLeft\": \(seatsLeft), \"attendeeCount\": \(attendeeCount), "
+            + "\"ticketTypes\": [{\"id\": \"\(standardOptionId)\", \"kind\": \"STANDARD\", \"seatsLeft\": \(standard)}, "
+            + "{\"id\": \"\(vipOptionId)\", \"kind\": \"VIP\", \"seatsLeft\": \(vip)}]}\n\n"
+    }
+
+    /// Phase 9B: what the server sends when the event is cancelled while watched.
+    static let closedMessage = "event: closed\ndata: {\"reason\": \"The event is no longer available.\"}\n\n"
+
+    /// Phase 9B: settings.json (recorded for Android 8B) with other values.
+    static func settings(notificationsEnabled: Bool = true, reminderMinutesBefore: Int = 60, preferredCity: String? = nil) -> String {
+        var object = object("settings") as! [String: Any]
+        object["notificationsEnabled"] = notificationsEnabled
+        object["reminderMinutesBefore"] = reminderMinutesBefore
+        object["preferredCity"] = preferredCity ?? NSNull()
+        return text(of: object)
     }
 
     // Ids in those recordings.
@@ -283,7 +313,13 @@ nonisolated enum RecordedEvently {
         case ("PATCH", "auth/me"): return .json(Fixture.text("me"))
         case ("PUT", _), ("DELETE", _): return .noContent
         case ("POST", "auth/logout"): return .noContent
+        // Phase 9B
+        case ("GET", "settings"), ("PATCH", "settings"): return .json(Fixture.text("settings"))
+        case ("GET", "me/notifications"): return .json(Fixture.text("notifications"))
         default: break
+        }
+        if method == "GET", path.hasPrefix("events/"), path.hasSuffix("/live") {
+            return .stream(Fixture.liveStream)
         }
         if method == "GET", path.hasPrefix("events/"), path.hasSuffix("/sessions") { return .json(Fixture.text("sessions")) }
         if method == "GET", path.hasPrefix("events/") { return .json(Fixture.text("event_detail")) }
@@ -303,6 +339,23 @@ nonisolated enum RecordedEvently {
     static func server(override: @escaping @Sendable (_ method: String, _ path: String, _ request: URLRequest) -> StubServer.Response?) -> StubServer {
         StubServer { method, path, request in
             override(method, path, request) ?? response(method, path, request)
+        }
+    }
+
+    /// Phase 9B: the recorded API, but `GET /events` answers in pages of 5
+    /// like the real server (`limit=5`): events_page_1.json has a
+    /// `nextCursor`, the request with that cursor gets events_page_2.json.
+    /// (The plain `server()` answers all 7 at once, as for a big `limit`.)
+    static func pagedServer(
+        override: @escaping @Sendable (_ method: String, _ path: String, _ request: URLRequest) -> StubServer.Response? = { _, _, _ in nil }
+    ) -> StubServer {
+        StubServer { method, path, request in
+            if let answer = override(method, path, request) { return answer }
+            let query = request.url?.query() ?? ""
+            if method == "GET", path == "events", !query.contains("featured=true"), !query.contains("q=") {
+                return .json(Fixture.text(query.contains("cursor=") ? "events_page_2" : "events_page_1"))
+            }
+            return response(method, path, request)
         }
     }
 

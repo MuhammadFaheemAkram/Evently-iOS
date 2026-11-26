@@ -1,0 +1,5 @@
+retry: 3000
+
+event: seats
+data: {"eventId": "519809bc-5302-40b9-99c1-a916c6528c45", "seatsLeft": 44, "attendeeCount": 96, "ticketTypes": [{"id": "96e5a868-41fb-4392-8d9f-d4f824f06885", "kind": "STANDARD", "seatsLeft": 40}, {"id": "164be320-605a-4db9-971d-6fe1891e33ef", "kind": "VIP", "seatsLeft": 4}]}
+

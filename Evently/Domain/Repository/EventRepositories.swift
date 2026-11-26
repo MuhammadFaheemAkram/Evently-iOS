@@ -14,7 +14,13 @@ import Foundation
 /// refresh updates the store and the reads reflect it.
 protocol EventRepository: Sendable {
     /// Pull the latest events from the API into the local store.
+    /// Phase 9B: the upcoming list starts again from page 1.
     func refreshEvents() async throws
+
+    /// Phase 9B: the server has another page of upcoming events.
+    var canLoadMoreUpcoming: Bool { get }
+    /// Phase 9B: the next page, with the server's cursor.
+    func loadMoreUpcoming() async throws
 
     func featuredEvents() throws -> [Event]
     func upcomingEvents() throws -> [Event]

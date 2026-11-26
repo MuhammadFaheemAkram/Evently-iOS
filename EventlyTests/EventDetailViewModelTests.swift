@@ -22,7 +22,8 @@ struct EventDetailViewModelTests {
             savedEventRepository: environment.savedEventRepository,
             organizerRepository: environment.organizerRepository,
             scheduleRepository: environment.scheduleRepository,
-            reminderRepository: environment.reminderRepository
+            reminderRepository: environment.reminderRepository,
+            liveSeatsRepository: environment.liveSeatsRepository
         )
     }
 

@@ -26,7 +26,7 @@ Evently is a **layered, unidirectional, offline-first** SwiftUI app. This docume
 │ Data/               Repository impls · Mappers (9A: no seeder)    │  Data
 │                     (EventRepositoryLive, EventMapper)           │
 ├───────────────────────────────────────────────────────────────┤
-│ Core/  Networking (9A: APIClient + EventlyAPI + DTOs) · Auth    │  Infrastructure
+│ Core/  Networking (APIClient + EventlyAPI + DTOs, 9B: SSE) · Auth│  Infrastructure
 │        Persistence (SwiftData entities, stores, container)      │
 │        Storage (SettingsStore) · Notifications · Background      │
 │        Navigation (Route/Router) · DesignSystem                 │
@@ -55,6 +55,8 @@ The two halves meet at **SwiftData**:
 - **Read** path: `SwiftData (Entity) → Repository (Mapper) → domain model → ViewModel → View`.
 
 Because reads come from the store, the app keeps working offline: cached data renders even when a refresh fails. Phase 9A adds the session gate (`RootView`: login screen or tabs) and wipes the store at login and logout. See [PHASE_9A_SUMMARY](PHASE_9A_SUMMARY.md).
+
+**Live path (9B):** `View.task → ViewModel.watchLive() → LiveSeatsRepository.watch (AsyncStream, reconnects) → SSELiveSeatsSource (URLSession.bytes + SSEParser)`. Each update is written into SwiftData and the ViewModel re-reads the event, so live numbers follow the same read path as everything else. Leaving the screen cancels the task, which closes the connection. See [PHASE_9B_SUMMARY](PHASE_9B_SUMMARY.md).
 
 ## Composition root
 

@@ -2,7 +2,7 @@
 
 **Evently** is an offline-first iOS event-management app: discover, save, RSVP to, and manage events — all backed by local data with no real network required. It is built as an open-source, portfolio-quality reference app showcasing modern iOS architecture with SwiftUI, the Observation framework, SwiftData, and Swift Concurrency.
 
-> **Status:** Phases 1–8 (`main`) are the complete offline app. **Phase 9A** (branch `feature/api-binding`) connects it to the **Evently API** (async FastAPI, `~/BitFuse/Python/evently-api`), the same backend as the Android app: login, tokens in the Keychain, and events, search, saved events, schedule, RSVP with real ticket types, tickets, organizers and the profile on the server, with SwiftData as the cache. **136 tests** passing. See the [roadmap](docs/ROADMAP.md) and [PHASE_9A_SUMMARY](docs/PHASE_9A_SUMMARY.md).
+> **Status:** Phases 1–8 (`main`) are the complete offline app. **Phase 9A** (branch `feature/api-binding`) connects it to the **Evently API** (async FastAPI, `~/BitFuse/Python/evently-api`), the same backend as the Android app: login, tokens in the Keychain, and events, search, saved events, schedule, RSVP with real ticket types, tickets, organizers and the profile on the server, with SwiftData as the cache. **Phase 9B** adds live "seats left" (Server-Sent Events), settings saved on the server, a Notifications screen, Load more and time-zone sync. **174 tests** passing. See the [roadmap](docs/ROADMAP.md), [PHASE_9A_SUMMARY](docs/PHASE_9A_SUMMARY.md) and [PHASE_9B_SUMMARY](docs/PHASE_9B_SUMMARY.md).
 
 ---
 
@@ -111,11 +111,23 @@ A `TabView` hosts five tabs — **Discover · Search · Saved · Tickets · Prof
 
 `EventlyAPI` has one function per endpoint; `APIClient` adds the token, refreshes it once on a 401 (shared by parallel requests), and turns errors into the server's own messages. Repositories write to the server first and then cache its answer in SwiftData; screens read the cache, so what was loaded stays readable offline. Logging in or out wipes the cache and this phone's reminders. The fake services and bundled demo JSON of Phases 2–8 were removed (they remain on `main`).
 
+### Live seats, settings and notifications (Phase 9B)
+
+- **Live seats:** Event Detail and RSVP keep one Server-Sent Events connection (`GET /events/{id}/live`) open while they're visible. The numbers go into SwiftData, and a dropped connection retries after 3 → 30 s.
+- **Settings:** notifications, reminder time and preferred city are saved on the server, one field per `PATCH /settings`. The theme stays on the phone.
+- **Profile → Notifications:** what the server sent (`GET /me/notifications`). Sent notifications need the API's worker (`NOTIFICATION_WORKER_ENABLED=true`) and its fake push provider on port 8003.
+- **Discover:** Load more pages with the server's cursor.
+- **Time zone:** the phone's zone is sent when the server's differs.
+
 ---
 
 ## Testing
 
-Tests use **Swift Testing** (`@Test`, `#expect`, `#require`) with an in-memory `ModelContainer` and, since Phase 9A, a **fake server** (`StubServer`, a `URLProtocol`) answering with JSON recorded from the real API. 136 tests: the API client (refresh, errors, 429), contract tests on every recording, the cache rules, idempotent booking, login/logout, and every view model.
+Tests use **Swift Testing** (`@Test`, `#expect`, `#require`) with an in-memory `ModelContainer` and, since Phase 9A, a **fake server** (`StubServer`, a `URLProtocol`) answering with JSON recorded from the real API. 174 tests:
+- the API client (refresh, errors, 429) and contract tests on every recording;
+- the cache rules, idempotent booking and login/logout;
+- every view model;
+- 9B: the SSE parser and reconnects, settings PATCH bodies, paging, notifications.
 
 ---
 
@@ -166,7 +178,7 @@ More (Filters, Organizer, Dark mode) in [`docs/SCREENSHOTS.md`](docs/SCREENSHOTS
 | 7 ✅ | Notifications + Background sync |
 | 8 ✅ | Documentation & CI |
 | 9A ✅ | The Evently API: login, Keychain tokens, events / search / saved / schedule / RSVP / tickets / organizers / profile on the server (branch `feature/api-binding`) |
-| 9B | Live seats (SSE), `/settings`, Notifications screen, Load more, time-zone sync |
+| 9B ✅ | Live seats (SSE), `/settings`, Notifications screen, Load more, time-zone sync |
 
 ---
 

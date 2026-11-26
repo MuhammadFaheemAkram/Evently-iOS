@@ -163,6 +163,29 @@ private struct DiscoverContent: View {
                 }
                 .padding(.horizontal, Theme.Spacing.lg)
             }
+
+            // Phase 9B: a failed refresh or "Load more" while events are on
+            // screen (Android: a snackbar).
+            if let error = viewModel.state.errorMessage, !viewModel.state.isEmpty {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.Colors.destructive)
+                    .padding(.horizontal, Theme.Spacing.lg)
+            }
+
+            // Phase 9B: the next page of upcoming events, with the server's cursor.
+            if viewModel.state.canLoadMore {
+                EButton(
+                    viewModel.state.isLoadingMore ? "Loading…" : "Load more",
+                    systemImage: "arrow.down.circle",
+                    style: .secondary,
+                    isLoading: viewModel.state.isLoadingMore,
+                    isEnabled: !viewModel.state.isLoadingMore
+                ) {
+                    Task { await viewModel.loadMore() }
+                }
+                .padding(.horizontal, Theme.Spacing.lg)
+            }
         }
     }
 

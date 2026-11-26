@@ -15,13 +15,18 @@ struct EventDetailState: Equatable {
     var schedulePreview: [ScheduleSession] = []
     var isReminderOn = false
     var errorMessage: String?
+    /// Phase 9B: "● Live: updates as people book", "…retrying in 6 s", or nil.
+    var liveLabel: String?
 }
 
 /// Drives the Event Detail screen.
 ///
 /// Shows cached detail immediately, then refreshes the event, its organizer, and
-/// a short agenda preview from the (fake) API. Save is applied to the store and
+/// a short agenda preview from the API. Save is applied to the store and
 /// re-read so the toggle reflects the source of truth.
+///
+/// Phase 9B: while the screen is visible, `watchLive()` keeps the seats left
+/// and the attendee count current over Server-Sent Events.
 @MainActor
 @Observable
 final class EventDetailViewModel {
@@ -39,6 +44,7 @@ final class EventDetailViewModel {
     private let scheduleReminder: ScheduleEventReminderUseCase
     private let cancelReminder: CancelEventReminderUseCase
     private let isReminderScheduled: IsReminderScheduledUseCase
+    private let watchLiveSeats: WatchLiveSeatsUseCase
 
     /// Number of sessions shown in the agenda preview on detail.
     private let previewSessionCount = 3
@@ -49,9 +55,11 @@ final class EventDetailViewModel {
         savedEventRepository: any SavedEventRepository,
         organizerRepository: any OrganizerRepository,
         scheduleRepository: any ScheduleRepository,
-        reminderRepository: any ReminderRepository
+        reminderRepository: any ReminderRepository,
+        liveSeatsRepository: any LiveSeatsRepository
     ) {
         self.eventId = eventId
+        self.watchLiveSeats = WatchLiveSeatsUseCase(repository: liveSeatsRepository)
         self.getEventDetail = GetEventDetailUseCase(repository: eventRepository)
         self.refreshEventDetail = RefreshEventDetailUseCase(repository: eventRepository)
         self.getOrganizer = GetOrganizerUseCase(repository: organizerRepository)
@@ -97,6 +105,21 @@ final class EventDetailViewModel {
             if state.event == nil {
                 state.errorMessage = (error as? AppError)?.errorDescription
                     ?? "We couldn't load this event."
+            }
+        }
+    }
+
+    /// Phase 9B: runs for as long as the screen's `.task` runs, i.e. while
+    /// the screen is visible. SwiftUI cancels that task when the screen goes
+    /// away (back, or RSVP pushed on top), which ends the loop and closes the
+    /// connection. (Android: the stream is part of `uiState`, collected with
+    /// `WhileSubscribed(5_000)`.)
+    func watchLive() async {
+        for await status in watchLiveSeats(eventId: eventId) {
+            state.liveLabel = status.label
+            // The repository wrote the new numbers into the cache: re-read.
+            if status == .live, let fresh = try? getEventDetail(id: eventId) {
+                state.event = fresh
             }
         }
     }

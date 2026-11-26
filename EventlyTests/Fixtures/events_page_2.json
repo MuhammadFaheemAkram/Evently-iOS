@@ -1,0 +1,50 @@
+{
+    "items": [
+        {
+            "id": "bfbefe0c-2f75-4854-ab75-10b4eeb7ed5f",
+            "title": "Learning Habits Workshop",
+            "category": "EDUCATION",
+            "startsAt": "2026-12-05T18:00:00Z",
+            "endsAt": "2026-12-05T21:00:00Z",
+            "locationType": "HYBRID",
+            "venueName": "Library Lab",
+            "city": "San Francisco",
+            "bannerUrl": "https://example.com/events/learning-habits-workshop.jpg",
+            "isFeatured": false,
+            "organizer": {
+                "id": "bdc27cae-4026-499f-b413-151680414868",
+                "name": "Civic Makers Collective",
+                "avatarUrl": "https://example.com/organizers/civic-makers.png"
+            },
+            "priceType": "FREE",
+            "attendeeCount": 82,
+            "seatsLeft": 18,
+            "isSaved": false,
+            "isRsvped": false
+        },
+        {
+            "id": "6cc86b73-4647-4945-aa20-92c1fcfb9609",
+            "title": "Urban 5K Run Club",
+            "category": "SPORTS",
+            "startsAt": "2026-12-07T18:00:00Z",
+            "endsAt": "2026-12-07T20:00:00Z",
+            "locationType": "OFFLINE",
+            "venueName": "Bay Trail Start",
+            "city": "San Francisco",
+            "bannerUrl": "https://example.com/events/urban-5k-run-club.jpg",
+            "isFeatured": false,
+            "organizer": {
+                "id": "bdc27cae-4026-499f-b413-151680414868",
+                "name": "Civic Makers Collective",
+                "avatarUrl": "https://example.com/organizers/civic-makers.png"
+            },
+            "priceType": "FREE",
+            "attendeeCount": 128,
+            "seatsLeft": 22,
+            "isSaved": false,
+            "isRsvped": false
+        }
+    ],
+    "nextCursor": null,
+    "limit": 5
+}

@@ -54,16 +54,23 @@ final class EventlyAPI {
         try await client.send(.json("PATCH", "auth/me", request))
     }
 
+    /// Phase 9B: PATCH /auth/me with ONLY {"timeZone": …} (see TimeZoneSync).
+    func updateTimeZone(_ identifier: String) async throws -> UserDTO {
+        try await client.send(.json("PATCH", "auth/me", TimeZoneUpdateDTO(timeZone: identifier)))
+    }
+
     // MARK: - Events
 
     /// Upcoming published events, soonest first.
     /// - Parameters:
     ///   - featured: true = only featured ones.
     ///   - query: full-text search on the server ("workshops" also finds "Workshop").
-    func events(featured: Bool? = nil, query: String? = nil, limit: Int = defaultPageSize) async throws -> EventPageDTO {
+    ///   - cursor: Phase 9B: the `nextCursor` of the previous page (Load more).
+    func events(featured: Bool? = nil, query: String? = nil, limit: Int = defaultPageSize, cursor: String? = nil) async throws -> EventPageDTO {
         var items = [URLQueryItem(name: "limit", value: String(limit))]
         if let featured { items.append(URLQueryItem(name: "featured", value: featured ? "true" : "false")) }
         if let query { items.append(URLQueryItem(name: "q", value: query)) }
+        if let cursor { items.append(URLQueryItem(name: "cursor", value: cursor)) }
         return try await client.send(.get("events", query: items))
     }
 
@@ -131,6 +138,26 @@ final class EventlyAPI {
     func tickets(when: String) async throws -> [TicketDTO] {
         try await client.send(.get("me/tickets", query: [URLQueryItem(name: "when", value: when)]))
     }
+
+    // MARK: - Me: notifications (Phase 9B)
+
+    /// What the server SENT to this user, newest first.
+    func notifications(limit: Int = defaultPageSize) async throws -> [SentNotificationDTO] {
+        try await client.send(.get("me/notifications", query: [URLQueryItem(name: "limit", value: String(limit))]))
+    }
+
+    // MARK: - Settings (Phase 9B)
+
+    func settings() async throws -> SettingsDTO {
+        try await client.send(.get("settings"))
+    }
+
+    /// Sends ONE changed field (see `SettingsChangeDTO`); returns all settings.
+    func updateSettings(_ change: SettingsChangeDTO) async throws -> SettingsDTO {
+        try await client.send(.json("PATCH", "settings", change))
+    }
+
+    // MARK: - Me: tickets (cancel)
 
     /// Safe to retry: cancelling a cancelled ticket returns it unchanged.
     func cancelTicket(id: String) async throws -> TicketDTO {

@@ -22,18 +22,30 @@ struct SettingsViewModelTests {
     }
 
     // Settings live in one shared store, so the whole app sees a change.
+    // Phase 9B: the theme is the phone's (no request); notifications and
+    // city are the account's, saved from the server's answer.
     @Test("Updating settings flows through to the shared store")
-    func updateSettings() {
-        let env = TestSupport.makeEnvironment()
+    func updateSettings() async {
+        let patches = Counter()
+        let server = RecordedEvently.server { method, path, _ in
+            guard method == "PATCH", path == "settings" else { return nil }
+            return patches.next() == 1
+                ? .json(Fixture.settings(notificationsEnabled: false))
+                : .json(Fixture.settings(notificationsEnabled: false, preferredCity: "Austin"))
+        }
+        let env = TestSupport.makeEnvironment(server: server)
         let vm = makeViewModel(env: env)
 
         vm.setTheme(.dark)
-        vm.setNotificationsEnabled(false)
-        vm.setPreferredCity("Austin")
+        await vm.setNotificationsEnabled(false)
+        vm.editCity("Austin")
+        await vm.saveCity()
 
         #expect(vm.settings.theme == .dark)
         #expect(vm.settings.notificationsEnabled == false)
         #expect(vm.settings.preferredCity == "Austin")
+        #expect(vm.statusMessage == "Preferred city updated.")
+        #expect(server.requests("PATCH", "settings").count == 2) // the theme sent nothing
         // Same store the rest of the app observes.
         #expect(env.settings.theme == .dark)
     }

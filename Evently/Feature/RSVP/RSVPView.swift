@@ -30,7 +30,8 @@ struct RSVPView: View {
                     eventId: eventId,
                     eventRepository: environment.eventRepository,
                     rsvpRepository: environment.rsvpRepository,
-                    reminderRepository: environment.reminderRepository
+                    reminderRepository: environment.reminderRepository,
+                    liveSeatsRepository: environment.liveSeatsRepository
                 )
             }
             await viewModel?.onAppear()
@@ -60,6 +61,8 @@ private struct RSVPContent: View {
             .padding(.vertical, Theme.Spacing.lg)
         }
         .safeAreaInset(edge: .bottom) { confirmBar }
+        // Phase 9B: live seats while the form is visible.
+        .task { await viewModel.watchLive() }
         .onChange(of: viewModel.state.bookedTicket?.id) { _, newValue in
             guard newValue != nil else { return }
             // One-shot navigate-to-ticket effect.
@@ -96,6 +99,13 @@ private struct RSVPContent: View {
             Text("Ticket type")
                 .font(.headline)
                 .padding(.horizontal, Theme.Spacing.lg)
+            // Phase 9B: the seat counts below update while this form is open.
+            if let liveLabel = viewModel.state.liveLabel {
+                Text(liveLabel)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.Colors.accent)
+                    .padding(.horizontal, Theme.Spacing.lg)
+            }
 
             VStack(spacing: Theme.Spacing.sm) {
                 if viewModel.state.options.isEmpty {

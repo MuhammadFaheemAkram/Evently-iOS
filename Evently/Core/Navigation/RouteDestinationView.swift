@@ -27,6 +27,8 @@ struct RouteDestinationView: View {
             ScheduleView(eventId: eventId)
         case .settings:
             SettingsView()
+        case .notifications:
+            NotificationsView()
         }
     }
 }

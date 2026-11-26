@@ -7,8 +7,8 @@
 
 import SwiftUI
 
-/// Profile tab: the user, their RSVP and saved counts, edit, and an entry to
-/// Settings.
+/// Profile tab: the user, their RSVP and saved counts, edit, and entries to
+/// Notifications (Phase 9B) and Settings.
 struct ProfileView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var viewModel: ProfileViewModel?
@@ -50,8 +50,14 @@ struct ProfileView: View {
             VStack(spacing: Theme.Spacing.xl) {
                 header(viewModel)
                 statsRow(viewModel)
-                EButton("Edit profile", systemImage: "pencil", style: .secondary) {
-                    showEdit = true
+                VStack(spacing: Theme.Spacing.sm) {
+                    EButton("Edit profile", systemImage: "pencil", style: .secondary) {
+                        showEdit = true
+                    }
+                    // Phase 9B: what the server sent this user.
+                    EButton("Notifications", systemImage: "bell", style: .secondary) {
+                        environment.router.push(.notifications)
+                    }
                 }
                 .padding(.horizontal, Theme.Spacing.lg)
             }

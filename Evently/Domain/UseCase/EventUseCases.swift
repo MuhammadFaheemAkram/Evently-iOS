@@ -81,3 +81,16 @@ struct UnsaveEventUseCase {
         try await repository.setSaved(false, eventId: eventId)
     }
 }
+
+/// Phase 9B: the next page of upcoming events (Discover's "Load more").
+struct LoadMoreUpcomingEventsUseCase {
+    let repository: any EventRepository
+    var canLoadMore: Bool { repository.canLoadMoreUpcoming }
+    func callAsFunction() async throws { try await repository.loadMoreUpcoming() }
+}
+
+/// Phase 9B: live seats for one event while a screen shows it.
+struct WatchLiveSeatsUseCase {
+    let repository: any LiveSeatsRepository
+    func callAsFunction(eventId: String) -> AsyncStream<LiveStatus> { repository.watch(eventId: eventId) }
+}

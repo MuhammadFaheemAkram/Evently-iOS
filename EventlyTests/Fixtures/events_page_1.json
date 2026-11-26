@@ -1,0 +1,116 @@
+{
+    "items": [
+        {
+            "id": "519809bc-5302-40b9-99c1-a916c6528c45",
+            "title": "Design Systems Summit",
+            "category": "DESIGN",
+            "startsAt": "2026-11-27T18:00:00Z",
+            "endsAt": "2026-11-27T23:00:00Z",
+            "locationType": "OFFLINE",
+            "venueName": "Downtown Studio",
+            "city": "San Francisco",
+            "bannerUrl": "https://example.com/events/design-systems-summit.jpg",
+            "isFeatured": true,
+            "organizer": {
+                "id": "31bfc17d-00b1-4ad4-9bc5-2d568ad7599a",
+                "name": "Design Loop",
+                "avatarUrl": "https://example.com/organizers/design-loop.png"
+            },
+            "priceType": "PAID",
+            "attendeeCount": 96,
+            "seatsLeft": 44,
+            "isSaved": false,
+            "isRsvped": false
+        },
+        {
+            "id": "fbe69413-2933-49b0-a6af-d74e2ec3d663",
+            "title": "Founder Breakfast Forum",
+            "category": "BUSINESS",
+            "startsAt": "2026-11-28T18:00:00Z",
+            "endsAt": "2026-11-28T20:00:00Z",
+            "locationType": "OFFLINE",
+            "venueName": "City Market Hall",
+            "city": "San Francisco",
+            "bannerUrl": "https://example.com/events/founder-breakfast-forum.jpg",
+            "isFeatured": false,
+            "organizer": {
+                "id": "80761aa8-b0bd-4a26-8b76-e1cc2dc25693",
+                "name": "Mobile Craft Guild",
+                "avatarUrl": "https://example.com/organizers/mobile-craft.png"
+            },
+            "priceType": "PAID",
+            "attendeeCount": 64,
+            "seatsLeft": 16,
+            "isSaved": false,
+            "isRsvped": false
+        },
+        {
+            "id": "e947013a-192d-408a-b067-cdc2b0134915",
+            "title": "Community Health Fair",
+            "category": "HEALTH",
+            "startsAt": "2026-11-29T18:00:00Z",
+            "endsAt": "2026-11-30T00:00:00Z",
+            "locationType": "OFFLINE",
+            "venueName": "Civic Hall",
+            "city": "San Francisco",
+            "bannerUrl": "https://example.com/events/community-health-fair.jpg",
+            "isFeatured": false,
+            "organizer": {
+                "id": "bdc27cae-4026-499f-b413-151680414868",
+                "name": "Civic Makers Collective",
+                "avatarUrl": "https://example.com/organizers/civic-makers.png"
+            },
+            "priceType": "FREE",
+            "attendeeCount": 340,
+            "seatsLeft": 160,
+            "isSaved": false,
+            "isRsvped": false
+        },
+        {
+            "id": "09e93ae7-6663-468b-acd7-09f9058ec239",
+            "title": "Compose Performance Clinic",
+            "category": "TECHNOLOGY",
+            "startsAt": "2026-12-01T18:00:00Z",
+            "endsAt": "2026-12-01T20:00:00Z",
+            "locationType": "ONLINE",
+            "venueName": "Online",
+            "city": null,
+            "bannerUrl": "https://example.com/events/compose-performance-clinic.jpg",
+            "isFeatured": true,
+            "organizer": {
+                "id": "80761aa8-b0bd-4a26-8b76-e1cc2dc25693",
+                "name": "Mobile Craft Guild",
+                "avatarUrl": "https://example.com/organizers/mobile-craft.png"
+            },
+            "priceType": "PAID",
+            "attendeeCount": 250,
+            "seatsLeft": 80,
+            "isSaved": false,
+            "isRsvped": false
+        },
+        {
+            "id": "c403ce9d-c4fb-47c3-bb20-f7e0c178fc2e",
+            "title": "Live Music in the Park",
+            "category": "MUSIC",
+            "startsAt": "2026-12-03T18:00:00Z",
+            "endsAt": "2026-12-03T22:00:00Z",
+            "locationType": "OFFLINE",
+            "venueName": "Riverside Lawn",
+            "city": "Oakland",
+            "bannerUrl": "https://example.com/events/live-music-in-the-park.jpg",
+            "isFeatured": false,
+            "organizer": {
+                "id": "13c538e3-4434-4b6e-b178-8f258a748c33",
+                "name": "Sound Yard",
+                "avatarUrl": "https://example.com/organizers/sound-yard.png"
+            },
+            "priceType": "FREE",
+            "attendeeCount": 510,
+            "seatsLeft": 290,
+            "isSaved": false,
+            "isRsvped": false
+        }
+    ],
+    "nextCursor": "eyJzIjoiMjAyNi0xMi0wM1QxODowMDowMCswMDowMCIsImkiOiJjNDAzY2U5ZC1jNGZiLTQ3YzMtYmIyMC1mN2UwYzE3OGZjMmUifQ",
+    "limit": 5
+}

@@ -14,18 +14,28 @@ final class ProfileRepositoryLive: ProfileRepository {
     private let api: EventlyAPI
     private let store: ProfileStore
 
-    init(api: EventlyAPI, store: ProfileStore) {
+    private let timeZoneSync: TimeZoneSync
+    /// The phone's zone; tests pass a fixed one.
+    private let phoneZone: () -> String
+
+    init(api: EventlyAPI, store: ProfileStore, phoneZone: @escaping () -> String = { TimeZone.current.identifier }) {
         self.api = api
         self.store = store
+        self.timeZoneSync = TimeZoneSync(api: api)
+        self.phoneZone = phoneZone
     }
 
     func profile() throws -> UserProfile? {
         try store.profile().map(ProfileMapper.domain(from:))
     }
 
+    /// Phase 9B: also sends the phone's time zone when the server's differs.
     @discardableResult
     func refreshProfile() async throws -> UserProfile {
-        try cache(try await api.me())
+        let user = try await api.me()
+        // Quietly: the profile must not fail to load because of this.
+        let synced = (try? await timeZoneSync.syncIfNeeded(user, phoneZone: phoneZone())) ?? user
+        return try cache(synced)
     }
 
     /// The email is read-only on the server; name and avatar change.

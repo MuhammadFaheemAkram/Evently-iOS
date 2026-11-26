@@ -16,6 +16,8 @@ struct RsvpState: Equatable {
     var isSubmitting = false
     var errorMessage: String?
     var bookedTicket: Ticket?
+    /// Phase 9B: the seat counts update live while the form is open.
+    var liveLabel: String?
 
     /// The event's real ticket types (Phase 9A), cheapest first.
     var options: [TicketOption] { event?.ticketOptions ?? [] }
@@ -40,6 +42,7 @@ final class RSVPViewModel {
     private let rsvpEvent: RsvpEventUseCase
     private let sendConfirmation: SendRsvpConfirmationUseCase
     private let scheduleReminder: ScheduleEventReminderUseCase
+    private let watchLiveSeats: WatchLiveSeatsUseCase
     private let makeKey: () -> String
 
     /// THE IDEMPOTENCY KEY RULE (Android 8A): one key per booking ATTEMPT.
@@ -54,9 +57,11 @@ final class RSVPViewModel {
         eventRepository: any EventRepository,
         rsvpRepository: any RsvpRepository,
         reminderRepository: any ReminderRepository,
+        liveSeatsRepository: any LiveSeatsRepository,
         makeKey: @escaping () -> String = { UUID().uuidString }
     ) {
         self.eventId = eventId
+        self.watchLiveSeats = WatchLiveSeatsUseCase(repository: liveSeatsRepository)
         self.getEventDetail = GetEventDetailUseCase(repository: eventRepository)
         self.refreshEventDetail = RefreshEventDetailUseCase(repository: eventRepository)
         self.rsvpEvent = RsvpEventUseCase(repository: rsvpRepository)
@@ -79,6 +84,18 @@ final class RSVPViewModel {
         // Default: the cheapest type that still has seats.
         if state.selectedOption == nil {
             state.selectedOptionId = state.options.first { !$0.isSoldOut }?.id
+        }
+    }
+
+    /// Phase 9B: while the form is visible (see `EventDetailViewModel.watchLive`).
+    /// A type that sells out while the user looks turns grey and can't be
+    /// booked; the server would refuse it anyway (409 SOLD_OUT).
+    func watchLive() async {
+        for await status in watchLiveSeats(eventId: eventId) {
+            state.liveLabel = status.label
+            if status == .live, let fresh = try? getEventDetail(id: eventId) {
+                state.event = fresh
+            }
         }
     }
 
